@@ -1,17 +1,10 @@
 import { useState, useRef, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Send, Mic, Languages, ThumbsUp, ThumbsDown, MessageSquare } from "lucide-react";
+import { Send, Mic, ThumbsUp, ThumbsDown, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 
 interface Message {
   id: string;
@@ -25,7 +18,6 @@ export default function Chat() {
   const [searchParams] = useSearchParams();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
-  const [language, setLanguage] = useState<"en" | "ur">("en");
   const [isRecording, setIsRecording] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -81,26 +73,6 @@ export default function Chat() {
 
   return (
     <div className="h-screen flex flex-col">
-      {/* Header */}
-      <header className="border-b border-border bg-card px-6 py-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold">Chat Assistant</h1>
-            <p className="text-sm text-muted-foreground">Ask me anything about FAST NU Lahore</p>
-          </div>
-          <Select value={language} onValueChange={(val: "en" | "ur") => setLanguage(val)}>
-            <SelectTrigger className="w-32">
-              <Languages className="h-4 w-4 mr-2" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="en">English</SelectItem>
-              <SelectItem value="ur">اردو</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </header>
-
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-6 space-y-4">
         {messages.length === 0 ? (
@@ -188,7 +160,7 @@ export default function Chat() {
                 handleSend();
               }
             }}
-            placeholder={language === "en" ? "Type your message..." : "اپنا پیغام لکھیں..."}
+            placeholder="Type your message..."
             className="min-h-[60px] resize-none"
           />
           <Button

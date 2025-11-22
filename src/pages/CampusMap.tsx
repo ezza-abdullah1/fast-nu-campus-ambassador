@@ -297,7 +297,7 @@ export default function CampusMap() {
       : getCampusFacilitiesByCategory(selectedCampusCategory);
 
   return (
-    <div className="min-h-screen p-8">
+    <div className="min-h-screen px-6 md:px-8 py-6 md:py-8">
       <div className="mb-8">
         <h1 className="text-4xl font-bold mb-2">Campus Map</h1>
         <p className="text-muted-foreground">
@@ -551,6 +551,8 @@ export default function CampusMap() {
                   onPlaceClick={() => {}}
                   selectedPlace={null}
                   showCampusMarker={true}
+                  campusLocation={[FAST_LAHORE.lat, FAST_LAHORE.lon]}
+                  campusFacilities={getMapVisibleLocations()}
                 />
               </div>
             </CardContent>

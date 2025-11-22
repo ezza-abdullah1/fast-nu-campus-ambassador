@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { NearbyPlace } from "@/services/osmService";
+import { NearbyPlace, CampusFacility } from "@/services/osmService";
 
 // Fix for default marker icons in React-Leaflet
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -20,6 +20,7 @@ interface InteractiveMapProps {
   selectedPlace?: NearbyPlace | null;
   showCampusMarker?: boolean;
   campusLocation?: [number, number];
+  campusFacilities?: CampusFacility[];
 }
 
 // Component to handle map view updates
@@ -90,6 +91,37 @@ const campusIcon = L.divIcon({
   popupAnchor: [0, -20],
 });
 
+// Campus facility marker icon
+const facilityIcon = L.divIcon({
+  className: "facility-marker",
+  html: `
+    <div style="
+      background-color: #10b981;
+      width: 35px;
+      height: 35px;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      border: 2px solid white;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    ">
+      <div style="
+        transform: rotate(45deg);
+        color: white;
+        font-size: 16px;
+        font-weight: bold;
+      ">
+        📍
+      </div>
+    </div>
+  `,
+  iconSize: [35, 35],
+  iconAnchor: [17, 35],
+  popupAnchor: [0, -35],
+});
+
 export default function InteractiveMap({
   center,
   zoom = 15,
@@ -98,6 +130,7 @@ export default function InteractiveMap({
   selectedPlace,
   showCampusMarker = true,
   campusLocation,
+  campusFacilities = [],
 }: InteractiveMapProps) {
   const mapRef = useRef<L.Map>(null);
 
@@ -232,6 +265,62 @@ export default function InteractiveMap({
                     className="mt-3 w-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium py-2 px-3 rounded transition-colors"
                   >
                     🧭 Get Directions
+                  </button>
+                )}
+              </div>
+            </Popup>
+          </Marker>
+        );
+      })}
+
+      {/* Campus Facility Markers */}
+      {campusFacilities.map((facility) => {
+        return (
+          <Marker
+            key={facility.id}
+            position={[facility.lat, facility.lon]}
+            icon={facilityIcon}
+          >
+            <Popup>
+              <div className="p-2 min-w-[200px]">
+                <h3 className="font-bold text-base mb-1">{facility.name}</h3>
+                <p className="text-sm text-gray-600 capitalize mb-2">
+                  {facility.type.replace(/_/g, " ")}
+                </p>
+                {facility.description && (
+                  <p className="text-xs text-gray-600 mb-2">
+                    {facility.description}
+                  </p>
+                )}
+                {facility.building && (
+                  <p className="text-xs text-gray-500">
+                    🏢 {facility.building}
+                  </p>
+                )}
+                {facility.floor && (
+                  <p className="text-xs text-gray-500">
+                    📍 {facility.floor}
+                  </p>
+                )}
+                {facility.hours && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    🕐 {facility.hours}
+                  </p>
+                )}
+                {facility.contact && (
+                  <p className="text-xs text-gray-500">
+                    📞 {facility.contact}
+                  </p>
+                )}
+                {campusLocation && (
+                  <button
+                    onClick={() => {
+                      const url = `https://www.google.com/maps/dir/?api=1&origin=${campusLocation[0]},${campusLocation[1]}&destination=${facility.lat},${facility.lon}`;
+                      window.open(url, "_blank");
+                    }}
+                    className="mt-3 w-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium py-2 px-3 rounded transition-colors"
+                  >
+                    🧭 Show Directions
                   </button>
                 )}
               </div>
