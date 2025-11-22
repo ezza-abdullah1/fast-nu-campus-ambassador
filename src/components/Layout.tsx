@@ -26,7 +26,7 @@ const navigationItems = [
   { name: "Dashboard", path: "/", icon: Home },
   { name: "Chat", path: "/chat", icon: MessageSquare },
   { name: "Resources", path: "/resources", icon: FolderOpen },
-  { name: "Campus Map", path: "/map", icon: Map },
+  { name: "Explore", path: "/map", icon: Map },
 ];
 
 export default function Layout() {
