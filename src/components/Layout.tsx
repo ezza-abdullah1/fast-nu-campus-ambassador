@@ -45,9 +45,11 @@ export default function Layout() {
         <div className="flex h-16 items-center px-6 md:px-8 w-full">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-md">
-              <GraduationCap className="h-5 w-5 text-white" />
-            </div>
+            <img
+              src="/logo.png"
+              alt="FAST NUCES Lahore"
+              className="w-12 h-12 rounded-full object-cover shadow-md"
+            />
             <span className="font-bold text-xl hidden sm:inline-block">FAST Advisor</span>
           </Link>
 
@@ -87,7 +89,7 @@ export default function Layout() {
             </Button>
 
             <Link to="/auth" className="hidden md:block">
-              <Button size="sm" className="bg-blue-600 hover:bg-blue-700 shadow-sm">
+              <Button size="sm" className="bg-[#1e3a5f] hover:bg-[#152a45] shadow-sm">
                 <LogIn className="h-4 w-4 mr-2" />
                 Login
               </Button>
@@ -103,9 +105,11 @@ export default function Layout() {
               <SheetContent side="right" className="w-64">
                 <SheetHeader>
                   <SheetTitle className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center">
-                      <GraduationCap className="h-4 w-4 text-white" />
-                    </div>
+                    <img
+                      src="/logo.png"
+                      alt="FAST NUCES Lahore"
+                      className="w-8 h-8 rounded-full object-cover"
+                    />
                     FAST Advisor
                   </SheetTitle>
                 </SheetHeader>

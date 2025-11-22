@@ -140,9 +140,11 @@ export default function Auth() {
         {/* Header */}
         <div className="text-center space-y-2">
           <Link to="/" className="inline-flex items-center gap-2 mb-4">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
-              <GraduationCap className="h-6 w-6 text-white" />
-            </div>
+            <img
+              src="/logo.png"
+              alt="FAST NUCES Lahore"
+              className="w-12 h-12 rounded-full object-cover shadow-md"
+            />
             <span className="text-2xl font-bold">FAST Advisor</span>
           </Link>
           <h1 className="text-2xl font-semibold">Welcome to Campus</h1>
