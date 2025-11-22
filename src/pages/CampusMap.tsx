@@ -9,7 +9,13 @@ import {
   Loader2,
   Home,
 } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -37,14 +43,22 @@ const CATEGORIES: AmenityCategory[] = [
     id: "health",
     label: "Health",
     icon: Hospital,
-    amenities: [AMENITY_TYPES.HOSPITAL, AMENITY_TYPES.CLINIC, AMENITY_TYPES.PHARMACY],
+    amenities: [
+      AMENITY_TYPES.HOSPITAL,
+      AMENITY_TYPES.CLINIC,
+      AMENITY_TYPES.PHARMACY,
+    ],
     color: "destructive",
   },
   {
     id: "food",
     label: "Food & Drink",
     icon: Utensils,
-    amenities: [AMENITY_TYPES.RESTAURANT, AMENITY_TYPES.FAST_FOOD, AMENITY_TYPES.CAFE],
+    amenities: [
+      AMENITY_TYPES.RESTAURANT,
+      AMENITY_TYPES.FAST_FOOD,
+      AMENITY_TYPES.CAFE,
+    ],
     color: "default",
   },
   {
@@ -56,9 +70,13 @@ const CATEGORIES: AmenityCategory[] = [
   },
   {
     id: "housing",
-    label: "Student Housing",
+    label: "Student Hostels",
     icon: Home,
-    amenities: [AMENITY_TYPES.HOSTEL, AMENITY_TYPES.DORMITORY, AMENITY_TYPES.GUEST_HOUSE],
+    amenities: [
+      AMENITY_TYPES.HOSTEL,
+      AMENITY_TYPES.DORMITORY,
+      AMENITY_TYPES.GUEST_HOUSE,
+    ],
     color: "default",
   },
 ];
@@ -112,7 +130,11 @@ export default function CampusMap() {
       if (combinedPlaces.length === 0) {
         toast.info(`No ${category.label.toLowerCase()} places found nearby`);
       } else {
-        toast.success(`Found ${combinedPlaces.length} ${category.label.toLowerCase()} places`);
+        toast.success(
+          `Found ${
+            combinedPlaces.length
+          } ${category.label.toLowerCase()} places`
+        );
       }
     } catch (error) {
       console.error("Error loading places:", error);
@@ -183,7 +205,7 @@ export default function CampusMap() {
       <div className="mb-8">
         <h1 className="text-4xl font-bold mb-2">Campus Map</h1>
         <p className="text-muted-foreground">
-          Explore FAST NUCES Lahore campus and discover nearby facilities using OpenStreetMap
+          Explore FAST NUCES Lahore campus and discover nearby facilities
         </p>
       </div>
 
@@ -210,7 +232,11 @@ export default function CampusMap() {
             </Button>
           );
         })}
-        <Button variant="outline" onClick={loadAllCategories} disabled={loading}>
+        <Button
+          variant="outline"
+          onClick={loadAllCategories}
+          disabled={loading}
+        >
           {loading ? (
             <>
               <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -239,8 +265,10 @@ export default function CampusMap() {
         </CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground">
-            Browse nearby hospitals, restaurants, cafes, banks, ATMs, student housing (hostels, dormitories), and other facilities.
-            Click on markers to view details or use the table below to search and sort places.
+            Browse nearby hospitals, restaurants, cafes, banks, ATMs, student
+            housing (hostels, dormitories), and other facilities. Click on
+            markers to view details or use the table below to search and sort
+            places.
           </p>
         </CardContent>
       </Card>
@@ -272,7 +300,9 @@ export default function CampusMap() {
                     <div className="h-full flex items-center justify-center bg-muted rounded-lg">
                       <div className="text-center">
                         <Loader2 className="h-8 w-8 animate-spin mx-auto mb-3" />
-                        <p className="text-muted-foreground">Loading map data...</p>
+                        <p className="text-muted-foreground">
+                          Loading map data...
+                        </p>
                       </div>
                     </div>
                   ) : (
@@ -295,7 +325,10 @@ export default function CampusMap() {
                 places={currentPlaces}
                 onPlaceClick={handlePlaceClick}
                 selectedPlace={selectedPlace}
-                title={`${CATEGORIES.find((c) => c.id === selectedCategory)?.label || "Nearby"} Places`}
+                title={`${
+                  CATEGORIES.find((c) => c.id === selectedCategory)?.label ||
+                  "Nearby"
+                } Places`}
                 description="Click on a row to view location on map"
               />
             </div>
@@ -319,7 +352,9 @@ export default function CampusMap() {
                   <div className="h-full flex items-center justify-center bg-muted rounded-lg">
                     <div className="text-center">
                       <Loader2 className="h-8 w-8 animate-spin mx-auto mb-3" />
-                      <p className="text-muted-foreground">Loading map data...</p>
+                      <p className="text-muted-foreground">
+                        Loading map data...
+                      </p>
                     </div>
                   </div>
                 ) : (
@@ -343,7 +378,10 @@ export default function CampusMap() {
             places={currentPlaces}
             onPlaceClick={handlePlaceClick}
             selectedPlace={selectedPlace}
-            title={`${CATEGORIES.find((c) => c.id === selectedCategory)?.label || "Nearby"} Places`}
+            title={`${
+              CATEGORIES.find((c) => c.id === selectedCategory)?.label ||
+              "Nearby"
+            } Places`}
             description="All nearby facilities sorted by distance"
           />
         </TabsContent>
@@ -358,13 +396,15 @@ export default function CampusMap() {
               {selectedPlace.name}
             </CardTitle>
             <CardDescription>
-              {selectedPlace.type.replace(/_/g, " ")} • {selectedPlace.distance} km away
+              {selectedPlace.type.replace(/_/g, " ")} • {selectedPlace.distance}{" "}
+              km away
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {selectedPlace.tags?.opening_hours && (
               <p className="text-sm">
-                <strong>Opening Hours:</strong> {selectedPlace.tags.opening_hours}
+                <strong>Opening Hours:</strong>{" "}
+                {selectedPlace.tags.opening_hours}
               </p>
             )}
             {selectedPlace.tags?.phone && (
