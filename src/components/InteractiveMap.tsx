@@ -19,6 +19,7 @@ interface InteractiveMapProps {
   onPlaceClick?: (place: NearbyPlace) => void;
   selectedPlace?: NearbyPlace | null;
   showCampusMarker?: boolean;
+  campusLocation?: [number, number];
 }
 
 // Component to handle map view updates
@@ -96,6 +97,7 @@ export default function InteractiveMap({
   onPlaceClick,
   selectedPlace,
   showCampusMarker = true,
+  campusLocation,
 }: InteractiveMapProps) {
   const mapRef = useRef<L.Map>(null);
 
@@ -198,9 +200,14 @@ export default function InteractiveMap({
             <Popup>
               <div className="p-2 min-w-[200px]">
                 <h3 className="font-bold text-base mb-1">{place.name}</h3>
-                <p className="text-sm text-gray-600 capitalize mb-1">
+                <p className="text-sm text-gray-600 capitalize mb-2">
                   {place.type.replace(/_/g, " ")}
                 </p>
+                {place.tags?.description && (
+                  <p className="text-xs text-gray-600 mb-2">
+                    {place.tags.description}
+                  </p>
+                )}
                 {place.distance && (
                   <p className="text-sm font-semibold text-blue-600">
                     📍 {place.distance} km away
@@ -215,6 +222,17 @@ export default function InteractiveMap({
                   <p className="text-xs text-gray-500">
                     📞 {place.tags.phone}
                   </p>
+                )}
+                {campusLocation && (
+                  <button
+                    onClick={() => {
+                      const url = `https://www.google.com/maps/dir/?api=1&origin=${campusLocation[0]},${campusLocation[1]}&destination=${place.lat},${place.lon}`;
+                      window.open(url, "_blank");
+                    }}
+                    className="mt-3 w-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium py-2 px-3 rounded transition-colors"
+                  >
+                    🧭 Get Directions
+                  </button>
                 )}
               </div>
             </Popup>

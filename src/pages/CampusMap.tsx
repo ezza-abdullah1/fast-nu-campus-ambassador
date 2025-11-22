@@ -8,7 +8,26 @@ import {
   Building,
   Loader2,
   Home,
+  Cross,
+  HeartPulse,
+  MonitorSmartphone,
+  Users,
+  GraduationCap,
+  Wallet,
+  FileText,
+  BookOpen,
+  Laptop,
+  FlaskConical,
+  Dumbbell,
+  Trophy,
+  TreePine,
+  Volleyball,
+  UtensilsCrossed,
+  Presentation,
+  HandPlatter,
+  ParkingCircle,
 } from "lucide-react";
+import { useMapData } from "@/contexts/MapDataContext";
 import {
   Card,
   CardContent,
@@ -28,6 +47,11 @@ import {
   fetchNearbyHousing,
   NearbyPlace,
   AMENITY_TYPES,
+  CampusFacility,
+  CAMPUS_CATEGORIES,
+  getCampusFacilitiesByCategory,
+  getAllCampusFacilities,
+  getMapVisibleLocations,
 } from "@/services/osmService";
 
 interface AmenityCategory {
@@ -81,10 +105,54 @@ const CATEGORIES: AmenityCategory[] = [
   },
 ];
 
+// Campus facility categories for on-campus navigation
+interface CampusFacilityCategory {
+  id: string;
+  label: string;
+  icon: any;
+  color: string;
+}
+
+const CAMPUS_FACILITY_CATEGORIES: CampusFacilityCategory[] = [
+  {
+    id: "health",
+    label: "Health Services",
+    icon: HeartPulse,
+    color: "destructive",
+  },
+  {
+    id: "services",
+    label: "Campus Services",
+    icon: Users,
+    color: "default",
+  },
+  {
+    id: "academic",
+    label: "Academic Facilities",
+    icon: GraduationCap,
+    color: "default",
+  },
+  {
+    id: "sports",
+    label: "Sports Facilities",
+    icon: Trophy,
+    color: "default",
+  },
+  {
+    id: "facilities",
+    label: "Other Facilities",
+    icon: Building,
+    color: "secondary",
+  },
+];
+
 export default function CampusMap() {
+  const { cachedPlaces, setCachedPlaces, isCategoryLoaded, clearCache } = useMapData();
+  const [viewMode, setViewMode] = useState<"nearby" | "campus">("campus"); // Switch between nearby and campus view
   const [selectedCategory, setSelectedCategory] = useState<string>("health");
-  const [allPlaces, setAllPlaces] = useState<Record<string, NearbyPlace[]>>({});
+  const [selectedCampusCategory, setSelectedCampusCategory] = useState<string>("all");
   const [selectedPlace, setSelectedPlace] = useState<NearbyPlace | null>(null);
+  const [selectedFacility, setSelectedFacility] = useState<CampusFacility | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [mapCenter, setMapCenter] = useState<[number, number]>([
     FAST_LAHORE.lat,
@@ -92,17 +160,21 @@ export default function CampusMap() {
   ]);
   const [mapZoom, setMapZoom] = useState<number>(15);
 
-  // Load places for selected category
+  // Load places for selected category (only for nearby facilities mode)
   useEffect(() => {
-    loadPlacesForCategory(selectedCategory);
-  }, [selectedCategory]);
+    if (viewMode === "nearby") {
+      loadPlacesForCategory(selectedCategory);
+    }
+  }, [selectedCategory, viewMode]);
 
   const loadPlacesForCategory = async (categoryId: string) => {
     const category = CATEGORIES.find((c) => c.id === categoryId);
     if (!category) return;
 
-    // Check if already loaded
-    if (allPlaces[categoryId]) return;
+    // Check if already loaded in cache
+    if (isCategoryLoaded(categoryId)) {
+      return;
+    }
 
     setLoading(true);
     try {
@@ -122,10 +194,8 @@ export default function CampusMap() {
       const results = await Promise.all(placesPromises);
       const combinedPlaces = results.flat();
 
-      setAllPlaces((prev) => ({
-        ...prev,
-        [categoryId]: combinedPlaces,
-      }));
+      // Store in cache
+      setCachedPlaces(categoryId, combinedPlaces);
 
       if (combinedPlaces.length === 0) {
         toast.info(`No ${category.label.toLowerCase()} places found nearby`);
@@ -148,6 +218,11 @@ export default function CampusMap() {
     setLoading(true);
     try {
       const promises = CATEGORIES.map(async (category) => {
+        // Skip if already cached
+        if (isCategoryLoaded(category.id)) {
+          return { categoryId: category.id, places: cachedPlaces[category.id] };
+        }
+
         let placesPromises;
 
         // Use specialized housing fetcher for housing category
@@ -162,19 +237,17 @@ export default function CampusMap() {
         }
 
         const results = await Promise.all(placesPromises);
-        return { categoryId: category.id, places: results.flat() };
+        const places = results.flat();
+
+        // Store in cache
+        setCachedPlaces(category.id, places);
+
+        return { categoryId: category.id, places };
       });
 
       const allResults = await Promise.all(promises);
-      const newAllPlaces: Record<string, NearbyPlace[]> = {};
-
-      allResults.forEach(({ categoryId, places }) => {
-        newAllPlaces[categoryId] = places;
-      });
-
-      setAllPlaces(newAllPlaces);
-      const totalPlaces = Object.values(newAllPlaces).reduce(
-        (sum, places) => sum + places.length,
+      const totalPlaces = allResults.reduce(
+        (sum, result) => sum + result.places.length,
         0
       );
       toast.success(`Loaded ${totalPlaces} nearby places`);
@@ -196,25 +269,116 @@ export default function CampusMap() {
     setMapCenter([FAST_LAHORE.lat, FAST_LAHORE.lon]);
     setMapZoom(15);
     setSelectedPlace(null);
+    setSelectedFacility(null);
   };
 
-  const currentPlaces = allPlaces[selectedCategory] || [];
+  const handleFacilityClick = (facility: CampusFacility) => {
+    setSelectedFacility(facility);
+    setMapCenter([facility.lat, facility.lon]);
+    setMapZoom(18);
+  };
+
+  const switchToNearbyMode = () => {
+    setViewMode("nearby");
+    setSelectedFacility(null);
+    resetMapView();
+  };
+
+  const switchToCampusMode = () => {
+    setViewMode("campus");
+    setSelectedPlace(null);
+    resetMapView();
+  };
+
+  const currentPlaces = cachedPlaces[selectedCategory] || [];
+  const currentCampusFacilities =
+    selectedCampusCategory === "all"
+      ? getAllCampusFacilities()
+      : getCampusFacilitiesByCategory(selectedCampusCategory);
 
   return (
     <div className="min-h-screen p-8">
       <div className="mb-8">
         <h1 className="text-4xl font-bold mb-2">Campus Map</h1>
         <p className="text-muted-foreground">
-          Explore FAST NUCES Lahore campus and discover nearby facilities
+          Navigate FAST NUCES Lahore campus and discover nearby facilities
         </p>
       </div>
 
-      {/* Category Selection */}
-      <div className="mb-6 flex flex-wrap gap-3 items-center">
-        <span className="text-sm font-medium">Categories:</span>
+      {/* View Mode Toggle */}
+      <div className="mb-6 flex gap-2">
+        <Button
+          variant={viewMode === "campus" ? "default" : "outline"}
+          onClick={switchToCampusMode}
+          className="gap-2"
+        >
+          <Building className="h-4 w-4" />
+          Campus Navigation
+        </Button>
+        <Button
+          variant={viewMode === "nearby" ? "default" : "outline"}
+          onClick={switchToNearbyMode}
+          className="gap-2"
+        >
+          <MapPin className="h-4 w-4" />
+          Nearby Facilities
+        </Button>
+      </div>
+
+      {/* Campus Navigation View */}
+      {viewMode === "campus" && (
+        <>
+          {/* Campus Category Selection */}
+          <div className="mb-6 flex flex-wrap gap-3 items-center">
+            <span className="text-sm font-medium">Campus Areas:</span>
+            <Button
+              variant={selectedCampusCategory === "all" ? "default" : "outline"}
+              onClick={() => setSelectedCampusCategory("all")}
+              className="gap-2"
+            >
+              <Building className="h-4 w-4" />
+              All Facilities
+              <Badge variant="secondary" className="ml-1">
+                {getAllCampusFacilities().length}
+              </Badge>
+            </Button>
+            {CAMPUS_FACILITY_CATEGORIES.map((category) => {
+              const Icon = category.icon;
+              const count = getCampusFacilitiesByCategory(category.id).length;
+              return (
+                <Button
+                  key={category.id}
+                  variant={
+                    selectedCampusCategory === category.id ? "default" : "outline"
+                  }
+                  onClick={() => setSelectedCampusCategory(category.id)}
+                  className="gap-2"
+                >
+                  <Icon className="h-4 w-4" />
+                  {category.label}
+                  <Badge variant="secondary" className="ml-1">
+                    {count}
+                  </Badge>
+                </Button>
+              );
+            })}
+            <Button variant="ghost" onClick={resetMapView}>
+              <MapPin className="h-4 w-4 mr-2" />
+              Reset View
+            </Button>
+          </div>
+        </>
+      )}
+
+      {/* Nearby Facilities View */}
+      {viewMode === "nearby" && (
+        <>
+          {/* Category Selection */}
+          <div className="mb-6 flex flex-wrap gap-3 items-center">
+            <span className="text-sm font-medium">Categories:</span>
         {CATEGORIES.map((category) => {
           const Icon = category.icon;
-          const count = allPlaces[category.id]?.length || 0;
+          const count = cachedPlaces[category.id]?.length || 0;
           return (
             <Button
               key={category.id}
@@ -251,8 +415,31 @@ export default function CampusMap() {
           Reset View
         </Button>
       </div>
+        </>
+      )}
 
       {/* Campus Info Card */}
+      {viewMode === "campus" && (
+        <Card className="mb-6 bg-primary/5">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Building className="h-5 w-5" />
+              FAST NUCES Lahore - Campus Navigation
+            </CardTitle>
+            <CardDescription>
+              Showing {currentCampusFacilities.length} facilities on campus
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground">
+              Navigate to important campus locations including health services, IT support,
+              student affairs, academic offices, libraries, labs, sports facilities, and more.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {viewMode === "nearby" && (
       <Card className="mb-6 bg-primary/5">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -272,7 +459,156 @@ export default function CampusMap() {
           </p>
         </CardContent>
       </Card>
+      )}
 
+      {/* Campus Facilities View */}
+      {viewMode === "campus" && (
+        <>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            {/* Campus Map Image */}
+            <Card className="flex flex-col">
+              <CardHeader>
+                <CardTitle>Campus Map Reference</CardTitle>
+                <CardDescription>
+                  Physical map of FAST NUCES Lahore campus
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex-1">
+                <div className="h-[450px] flex items-center justify-center">
+                  <img
+                    src="/fast-nu-map.jpeg"
+                    alt="FAST NUCES Campus Map"
+                    className="w-full h-full object-contain rounded-lg border"
+                  />
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Facilities List */}
+            <Card className="flex flex-col">
+              <CardHeader>
+                <CardTitle>Campus Facilities</CardTitle>
+                <CardDescription>
+                  Click on a facility to view location on map
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex-1">
+                <div className="space-y-2 h-[450px] overflow-y-auto">
+                  {currentCampusFacilities.map((facility) => (
+                    <div
+                      key={facility.id}
+                      onClick={() => handleFacilityClick(facility)}
+                      className={`p-3 rounded-lg border cursor-pointer transition-colors ${
+                        selectedFacility?.id === facility.id
+                          ? "bg-primary/10 border-primary"
+                          : "hover:bg-muted"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <h4 className="font-medium">{facility.name}</h4>
+                          {facility.description && (
+                            <p className="text-sm text-muted-foreground mt-1">
+                              {facility.description}
+                            </p>
+                          )}
+                          <div className="flex flex-wrap gap-2 mt-2">
+                            {facility.building && (
+                              <Badge variant="outline" className="text-xs">
+                                {facility.building}
+                              </Badge>
+                            )}
+                            {facility.floor && (
+                              <Badge variant="outline" className="text-xs">
+                                {facility.floor}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                        <MapPin className="h-4 w-4 text-muted-foreground ml-2 flex-shrink-0" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Interactive Map */}
+          <Card className="mb-6">
+            <CardHeader>
+              <CardTitle>Interactive Campus Map</CardTitle>
+              <CardDescription>
+                Explore the campus area and nearby locations
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[500px]">
+                <InteractiveMap
+                  center={mapCenter}
+                  zoom={mapZoom}
+                  places={[]}
+                  onPlaceClick={() => {}}
+                  selectedPlace={null}
+                  showCampusMarker={true}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </>
+      )}
+
+      {/* Selected Facility Details */}
+      {selectedFacility && viewMode === "campus" && (
+        <Card className="mb-6 border-primary">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <MapPin className="h-5 w-5 text-primary" />
+              {selectedFacility.name}
+            </CardTitle>
+            <CardDescription>{selectedFacility.type.replace(/_/g, " ")}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {selectedFacility.description && (
+              <p className="text-sm">{selectedFacility.description}</p>
+            )}
+            {selectedFacility.building && (
+              <p className="text-sm">
+                <strong>Building:</strong> {selectedFacility.building}
+              </p>
+            )}
+            {selectedFacility.floor && (
+              <p className="text-sm">
+                <strong>Floor:</strong> {selectedFacility.floor}
+              </p>
+            )}
+            {selectedFacility.hours && (
+              <p className="text-sm">
+                <strong>Hours:</strong> {selectedFacility.hours}
+              </p>
+            )}
+            {selectedFacility.contact && (
+              <p className="text-sm">
+                <strong>Contact:</strong> {selectedFacility.contact}
+              </p>
+            )}
+            {selectedFacility.capacity && (
+              <p className="text-sm">
+                <strong>Capacity:</strong> {selectedFacility.capacity}
+              </p>
+            )}
+            <div className="flex gap-2 pt-2">
+              <Button variant="outline" onClick={() => setSelectedFacility(null)}>
+                Clear Selection
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Nearby Facilities Tabs - Only shown in nearby mode */}
+      {viewMode === "nearby" && (
+      <>
       {/* Tabs for Map and Table Views */}
       <Tabs defaultValue="both" className="space-y-4">
         <TabsList>
@@ -388,7 +724,7 @@ export default function CampusMap() {
       </Tabs>
 
       {/* Selected Place Details */}
-      {selectedPlace && (
+      {selectedPlace && viewMode === "nearby" && (
         <Card className="mt-6 border-primary">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -440,6 +776,8 @@ export default function CampusMap() {
             </div>
           </CardContent>
         </Card>
+      )}
+      </>
       )}
     </div>
   );
