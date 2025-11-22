@@ -79,14 +79,14 @@ export default function Dashboard() {
         <div className="space-y-4">
           <Badge
             variant="secondary"
-            className="bg-indigo-50 text-indigo-600 border-indigo-100 px-4 py-1 mb-4"
+            className="bg-[#1e3a5f]/10 text-[#1e3a5f] border-[#1e3a5f]/20 px-4 py-1 mb-4"
           >
             <Sparkles className="w-3 h-3 mr-2 fill-current" />
             AI Powered Assistant
           </Badge>
           <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-slate-900">
             How can we help you <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#1e3a5f] to-[#2d5a8c]">
               at FAST NU today?
             </span>
           </h1>
@@ -99,7 +99,7 @@ export default function Dashboard() {
         <div className="relative max-w-2xl mx-auto">
           <form onSubmit={handleSearch} className="relative group">
             {/* Glow Effect */}
-            <div className="absolute -inset-1 bg-gradient-to-r from-blue-500 to-indigo-500 rounded-2xl blur opacity-20 group-hover:opacity-30 transition duration-500" />
+            <div className="absolute -inset-1 bg-gradient-to-r from-[#1e3a5f] to-[#2d5a8c] rounded-2xl blur opacity-20 group-hover:opacity-30 transition duration-500" />
 
             {/* Input Field */}
             <div className="relative bg-white rounded-xl shadow-sm border border-slate-200 flex items-center p-2 transition-shadow hover:shadow-md">
@@ -112,7 +112,7 @@ export default function Dashboard() {
               />
               <Button
                 type="submit"
-                className="bg-slate-900 hover:bg-slate-800 text-white h-10 px-6 rounded-lg"
+                className="bg-[#1e3a5f] hover:bg-[#152a45] text-white h-10 px-6 rounded-lg"
               >
                 Ask
               </Button>

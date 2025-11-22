@@ -137,7 +137,7 @@ export default function Layout() {
                   })}
                   <div className="pt-4 border-t">
                     <Link to="/auth" onClick={() => setMobileMenuOpen(false)}>
-                      <Button className="w-full bg-blue-600 hover:bg-blue-700">
+                      <Button className="w-full bg-[#1e3a5f] hover:bg-[#152a45]">
                         <LogIn className="h-4 w-4 mr-2" />
                         Student Login
                       </Button>
