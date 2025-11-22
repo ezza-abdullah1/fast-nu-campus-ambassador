@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Send, Mic, Languages, ThumbsUp, ThumbsDown, MessageSquare } from "lucide-react";
+import { Send, Mic, Languages, ThumbsUp, ThumbsDown, MessageSquare, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
@@ -12,6 +12,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+// Import the service connection we created
+import { sendQuestionToBot } from "@/services/n8nservice"; 
 
 interface Message {
   id: string;
@@ -27,6 +29,14 @@ export default function Chat() {
   const [input, setInput] = useState("");
   const [language, setLanguage] = useState<"en" | "ur">("en");
   const [isRecording, setIsRecording] = useState(false);
+  
+  // New State for API handling
+  const [isLoading, setIsLoading] = useState(false);
+  // Generate a session ID once when component mounts to keep chat context
+  const [sessionId] = useState(() => Math.random().toString(36).substring(7));
+  // You can replace this with real Supabase User ID later
+  const userId = "demo-user-123"; 
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -41,29 +51,50 @@ export default function Chat() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const handleSend = () => {
-    if (!input.trim()) return;
+  const handleSend = async () => {
+    if (!input.trim() || isLoading) return;
+
+    const currentInput = input; // Store input before clearing
+    setInput(""); // Clear UI immediately
 
     const userMessage: Message = {
       id: Date.now().toString(),
       role: "user",
-      content: input,
+      content: currentInput,
       timestamp: new Date(),
     };
 
+    // Add user message to UI
     setMessages((prev) => [...prev, userMessage]);
-    setInput("");
+    setIsLoading(true);
 
-    // Simulate AI response
-    setTimeout(() => {
+    try {
+      // --- REAL CONNECTION TO N8N ---
+      const response = await sendQuestionToBot(currentInput, userId, sessionId);
+      
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
-        content: `I'm here to help you with "${input}". This is a demo response. In production, this would connect to the AI backend.`,
+        // We map the n8n 'response' field to this component's 'content'
+        content: response.response || "Sorry, I couldn't understand that.", 
         timestamp: new Date(),
       };
+      
       setMessages((prev) => [...prev, assistantMessage]);
-    }, 1000);
+
+    } catch (error) {
+      // Handle Error
+      const errorMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        role: "assistant",
+        content: "Sorry, I'm having trouble connecting to the server right now.",
+        timestamp: new Date(),
+      };
+      setMessages((prev) => [...prev, errorMessage]);
+      console.error(error);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleVoiceInput = () => {
@@ -162,6 +193,17 @@ export default function Chat() {
             </div>
           ))
         )}
+        {/* Loading Indicator */}
+        {isLoading && (
+          <div className="flex justify-start gap-3">
+             <Card className="bg-card p-4">
+                <div className="flex items-center gap-2 text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span className="text-sm">Thinking...</span>
+                </div>
+             </Card>
+          </div>
+        )}
         <div ref={messagesEndRef} />
       </div>
 
@@ -172,6 +214,7 @@ export default function Chat() {
             variant="outline"
             size="icon"
             onClick={handleVoiceInput}
+            disabled={isLoading} 
             className={cn(
               "flex-shrink-0",
               isRecording && "bg-destructive text-destructive-foreground"
@@ -188,16 +231,17 @@ export default function Chat() {
                 handleSend();
               }
             }}
+            disabled={isLoading}
             placeholder={language === "en" ? "Type your message..." : "اپنا پیغام لکھیں..."}
             className="min-h-[60px] resize-none"
           />
           <Button
             onClick={handleSend}
-            disabled={!input.trim()}
+            disabled={!input.trim() || isLoading}
             size="icon"
             className="flex-shrink-0"
           >
-            <Send className="h-5 w-5" />
+            {isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
           </Button>
         </div>
       </div>
