@@ -116,6 +116,9 @@ export default function InteractiveMap({
       library: "📚",
       post_office: "📮",
       police: "🚓",
+      hostel: "🏠",
+      dormitory: "🏢",
+      guest_house: "🏨",
     };
     return iconMap[amenityType] || "📍";
   };
@@ -136,6 +139,9 @@ export default function InteractiveMap({
       library: "#06b6d4",
       post_office: "#10b981",
       police: "#dc2626",
+      hostel: "#a855f7",
+      dormitory: "#7c3aed",
+      guest_house: "#c084fc",
     };
     return colorMap[amenityType] || "#6b7280";
   };

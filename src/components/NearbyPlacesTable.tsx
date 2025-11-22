@@ -88,6 +88,9 @@ export default function NearbyPlacesTable({
       library: "outline",
       post_office: "outline",
       police: "destructive",
+      hostel: "default",
+      dormitory: "default",
+      guest_house: "secondary",
     };
     return colorMap[type] || "outline";
   };
@@ -108,6 +111,9 @@ export default function NearbyPlacesTable({
       library: "📚",
       post_office: "📮",
       police: "🚓",
+      hostel: "🏠",
+      dormitory: "🏢",
+      guest_house: "🏨",
     };
     return emojiMap[type] || "📍";
   };

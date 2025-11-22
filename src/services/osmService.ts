@@ -104,6 +104,69 @@ export async function fetchNearbyPlaces(
   }
 }
 
+// Fetch housing/accommodation using tourism tags (for hostels, guest houses, etc.)
+export async function fetchNearbyHousing(
+  lat: number,
+  lon: number,
+  radius: number = 3000,
+  housingType: string = "hostel"
+): Promise<NearbyPlace[]> {
+  // Map our internal types to OSM tourism types
+  const tourismTypeMap: Record<string, string> = {
+    hostel: "hostel",
+    guest_house: "guest_house",
+    dormitory: "hostel", // dormitories often tagged as hostels in OSM
+  };
+
+  const osmType = tourismTypeMap[housingType] || housingType;
+
+  const query = `
+    [out:json];
+    (
+      node["tourism"="${osmType}"](around:${radius},${lat},${lon});
+      way["tourism"="${osmType}"](around:${radius},${lat},${lon});
+      node["building"="dormitory"](around:${radius},${lat},${lon});
+      way["building"="dormitory"](around:${radius},${lat},${lon});
+    );
+    out center;
+  `;
+
+  try {
+    const response = await fetch(
+      `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`
+    );
+
+    if (!response.ok) {
+      throw new Error("Failed to fetch nearby housing");
+    }
+
+    const data = await response.json();
+
+    const places: NearbyPlace[] = data.elements.map((element: any) => {
+      const elementLat = element.lat || element.center?.lat || 0;
+      const elementLon = element.lon || element.center?.lon || 0;
+      const distance = calculateDistance(lat, lon, elementLat, elementLon);
+
+      return {
+        id: element.id.toString(),
+        name: element.tags?.name || `${housingType} (unnamed)`,
+        type: housingType,
+        lat: elementLat,
+        lon: elementLon,
+        distance,
+        amenity: element.tags?.tourism || element.tags?.building,
+        tags: element.tags,
+      };
+    });
+
+    // Sort by distance
+    return places.sort((a, b) => (a.distance || 0) - (b.distance || 0));
+  } catch (error) {
+    console.error("Error fetching nearby housing:", error);
+    return [];
+  }
+}
+
 // Fetch multiple amenity types at once
 export async function fetchMultipleAmenities(
   lat: number,
@@ -144,6 +207,9 @@ export const AMENITY_TYPES = {
   LIBRARY: "library",
   POST_OFFICE: "post_office",
   POLICE: "police",
+  HOSTEL: "hostel",
+  DORMITORY: "dormitory",
+  GUEST_HOUSE: "guest_house",
 } as const;
 
 // Category groupings
@@ -154,6 +220,7 @@ export const AMENITY_CATEGORIES = {
   transport: ["parking", "fuel", "bus_station"],
   emergency: ["hospital", "police", "fire_station"],
   utilities: ["post_office", "library"],
+  housing: ["hostel", "dormitory", "guest_house"],
 } as const;
 
 // Get icon name for amenity type
@@ -173,6 +240,9 @@ export function getAmenityIcon(amenityType: string): string {
     library: "BookOpen",
     post_office: "Mail",
     police: "ShieldAlert",
+    hostel: "Home",
+    dormitory: "Building2",
+    guest_house: "Hotel",
   };
   return iconMap[amenityType] || "MapPin";
 }
@@ -194,6 +264,9 @@ export function getAmenityColor(amenityType: string): string {
     library: "#06b6d4", // cyan
     post_office: "#10b981", // emerald
     police: "#dc2626", // red
+    hostel: "#a855f7", // purple
+    dormitory: "#7c3aed", // violet
+    guest_house: "#c084fc", // light purple
   };
   return colorMap[amenityType] || "#6b7280";
 }

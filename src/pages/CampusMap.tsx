@@ -7,6 +7,7 @@ import {
   Banknote,
   Building,
   Loader2,
+  Home,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import NearbyPlacesTable from "@/components/NearbyPlacesTable";
 import {
   FAST_LAHORE,
   fetchNearbyPlaces,
+  fetchNearbyHousing,
   NearbyPlace,
   AMENITY_TYPES,
 } from "@/services/osmService";
@@ -52,6 +54,13 @@ const CATEGORIES: AmenityCategory[] = [
     amenities: [AMENITY_TYPES.BANK, AMENITY_TYPES.ATM],
     color: "secondary",
   },
+  {
+    id: "housing",
+    label: "Student Housing",
+    icon: Home,
+    amenities: [AMENITY_TYPES.HOSTEL, AMENITY_TYPES.DORMITORY, AMENITY_TYPES.GUEST_HOUSE],
+    color: "default",
+  },
 ];
 
 export default function CampusMap() {
@@ -79,9 +88,18 @@ export default function CampusMap() {
 
     setLoading(true);
     try {
-      const placesPromises = category.amenities.map((amenity) =>
-        fetchNearbyPlaces(FAST_LAHORE.lat, FAST_LAHORE.lon, 3000, amenity)
-      );
+      let placesPromises;
+
+      // Use specialized housing fetcher for housing category
+      if (categoryId === "housing") {
+        placesPromises = category.amenities.map((amenity) =>
+          fetchNearbyHousing(FAST_LAHORE.lat, FAST_LAHORE.lon, 5000, amenity)
+        );
+      } else {
+        placesPromises = category.amenities.map((amenity) =>
+          fetchNearbyPlaces(FAST_LAHORE.lat, FAST_LAHORE.lon, 3000, amenity)
+        );
+      }
 
       const results = await Promise.all(placesPromises);
       const combinedPlaces = results.flat();
@@ -108,9 +126,19 @@ export default function CampusMap() {
     setLoading(true);
     try {
       const promises = CATEGORIES.map(async (category) => {
-        const placesPromises = category.amenities.map((amenity) =>
-          fetchNearbyPlaces(FAST_LAHORE.lat, FAST_LAHORE.lon, 3000, amenity)
-        );
+        let placesPromises;
+
+        // Use specialized housing fetcher for housing category
+        if (category.id === "housing") {
+          placesPromises = category.amenities.map((amenity) =>
+            fetchNearbyHousing(FAST_LAHORE.lat, FAST_LAHORE.lon, 5000, amenity)
+          );
+        } else {
+          placesPromises = category.amenities.map((amenity) =>
+            fetchNearbyPlaces(FAST_LAHORE.lat, FAST_LAHORE.lon, 3000, amenity)
+          );
+        }
+
         const results = await Promise.all(placesPromises);
         return { categoryId: category.id, places: results.flat() };
       });
@@ -211,7 +239,7 @@ export default function CampusMap() {
         </CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground">
-            Browse nearby hospitals, restaurants, cafes, banks, ATMs, and other facilities.
+            Browse nearby hospitals, restaurants, cafes, banks, ATMs, student housing (hostels, dormitories), and other facilities.
             Click on markers to view details or use the table below to search and sort places.
           </p>
         </CardContent>
