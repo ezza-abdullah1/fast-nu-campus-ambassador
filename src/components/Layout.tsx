@@ -155,14 +155,16 @@ export default function Layout() {
         <Outlet />
       </main>
 
-      {/* Footer */}
-      <footer className="w-full border-t bg-background py-4">
-        <div className="px-6 md:px-8">
-          <p className="text-sm text-muted-foreground text-center">
-            © FAST Advisor
-          </p>
-        </div>
-      </footer>
+      {/* Footer - Hidden on Chat page */}
+      {location.pathname !== "/chat" && (
+        <footer className="w-full border-t bg-background py-4">
+          <div className="px-6 md:px-8">
+            <p className="text-sm text-muted-foreground text-center">
+              © FAST Advisor
+            </p>
+          </div>
+        </footer>
+      )}
     </div>
   );
 }

@@ -72,9 +72,9 @@ export default function Chat() {
   };
 
   return (
-    <div className="h-screen flex flex-col">
+    <div className="h-[calc(100vh-4rem)] flex flex-col">
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-4">
+      <div className="flex-1 overflow-y-auto p-6 space-y-4 pb-24">
         {messages.length === 0 ? (
           <div className="flex items-center justify-center h-full">
             <div className="text-center max-w-md">
@@ -138,7 +138,7 @@ export default function Chat() {
       </div>
 
       {/* Input */}
-      <div className="border-t border-border bg-card p-4">
+      <div className="fixed bottom-0 left-0 right-0 border-t border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/95 p-4 z-40">
         <div className="flex gap-2 max-w-4xl mx-auto">
           <Button
             variant="outline"
