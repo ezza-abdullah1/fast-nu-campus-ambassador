@@ -10,7 +10,6 @@ import Dashboard from "./pages/Dashboard";
 import Chat from "./pages/Chat";
 import Resources from "./pages/Resources";
 import CampusMap from "./pages/CampusMap";
-import Admin from "./pages/Admin";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 
@@ -30,7 +29,6 @@ const App = () => (
               <Route path="/chat" element={<Chat />} />
               <Route path="/resources" element={<Resources />} />
               <Route path="/map" element={<CampusMap />} />
-              <Route path="/admin" element={<Admin />} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>

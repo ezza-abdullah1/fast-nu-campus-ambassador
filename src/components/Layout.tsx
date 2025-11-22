@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Outlet, Link, useLocation } from "react-router-dom";
-import { 
-  Home, 
-  MessageSquare, 
-  FolderOpen, 
-  Map, 
+import {
+  Home,
+  MessageSquare,
+  FolderOpen,
+  Map,
   Settings,
   Menu,
-  X
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,6 @@ const navigationItems = [
   { name: "Chat", path: "/chat", icon: MessageSquare },
   { name: "Resources", path: "/resources", icon: FolderOpen },
   { name: "Campus Map", path: "/map", icon: Map },
-  { name: "Admin", path: "/admin", icon: Settings },
 ];
 
 export default function Layout() {
@@ -50,7 +49,11 @@ export default function Layout() {
             onClick={() => setSidebarOpen(!sidebarOpen)}
             className="hover:bg-muted"
           >
-            {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {sidebarOpen ? (
+              <X className="h-5 w-5" />
+            ) : (
+              <Menu className="h-5 w-5" />
+            )}
           </Button>
         </div>
 
@@ -59,7 +62,7 @@ export default function Layout() {
           {navigationItems.map((item) => {
             const Icon = item.icon;
             const isActive = location.pathname === item.path;
-            
+
             return (
               <Link
                 key={item.path}
@@ -67,11 +70,14 @@ export default function Layout() {
                 className={cn(
                   "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors",
                   "hover:bg-muted",
-                  isActive && "bg-primary text-primary-foreground hover:bg-primary/90"
+                  isActive &&
+                    "bg-primary text-primary-foreground hover:bg-primary/90"
                 )}
               >
                 <Icon className="h-5 w-5 flex-shrink-0" />
-                {sidebarOpen && <span className="font-medium">{item.name}</span>}
+                {sidebarOpen && (
+                  <span className="font-medium">{item.name}</span>
+                )}
               </Link>
             );
           })}
