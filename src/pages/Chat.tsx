@@ -11,11 +11,16 @@ import {
   Bot,
   User,
   Trash2,
+  Loader2, // Imported Loader icon
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+
+// --- CONFIGURATION ---
+// PASTE YOUR N8N WEBHOOK URL HERE
+const N8N_WEBHOOK_URL = "https://manal-mukhtar.app.n8n.cloud/webhook/campus-query"; 
 
 // --- Types ---
 interface Message {
@@ -36,8 +41,6 @@ interface ChatSession {
 const MOCK_HISTORY: ChatSession[] = [
   { id: "1", title: "CS101 Course Outline", date: "Today" },
   { id: "2", title: "Cafeteria Menu Prices", date: "Yesterday" },
-  { id: "3", title: "Bus Route for Johar Town", date: "Previous 7 Days" },
-  { id: "4", title: "Scholarship Criteria", date: "Previous 7 Days" },
 ];
 
 const SUGGESTIONS = [
@@ -55,8 +58,22 @@ export default function Chat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isRecording, setIsRecording] = useState(false);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true); // Desktop default
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  
+  // New State for API loading and User ID
+  const [isLoading, setIsLoading] = useState(false);
+  const [userId, setUserId] = useState("");
+
+  // Initialize User ID on mount
+  useEffect(() => {
+    let storedId = localStorage.getItem("campus_agent_userid");
+    if (!storedId) {
+      storedId = "user-" + Math.random().toString(36).substr(2, 9);
+      localStorage.setItem("campus_agent_userid", storedId);
+    }
+    setUserId(storedId);
+  }, []);
 
   // Handle URL params
   useEffect(() => {
@@ -69,9 +86,8 @@ export default function Chat() {
   // Auto-scroll to bottom
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [messages, isLoading]); // Added isLoading to dependencies
 
-  // Toggle Sidebar for mobile responsiveness
   const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
 
   const startNewChat = () => {
@@ -84,8 +100,6 @@ export default function Chat() {
   const loadSession = (id: string) => {
     setActiveSessionId(id);
     const session = MOCK_HISTORY.find((s) => s.id === id);
-
-    // Simulating loading data
     setMessages([
       {
         id: "h1",
@@ -96,18 +110,19 @@ export default function Chat() {
       {
         id: "h2",
         role: "assistant",
-        content: "This is a loaded history message.",
+        content: "History loading is mocked for now.",
         timestamp: new Date(),
       },
     ]);
-
     if (window.innerWidth < 768) setIsSidebarOpen(false);
   };
 
-  const handleSend = (textOverride?: string) => {
+  // --- UPDATED SEND FUNCTION ---
+  const handleSend = async (textOverride?: string) => {
     const textToSend = textOverride || input;
     if (!textToSend.trim()) return;
 
+    // 1. Add User Message immediately
     const userMessage: Message = {
       id: Date.now().toString(),
       role: "user",
@@ -117,17 +132,50 @@ export default function Chat() {
 
     setMessages((prev) => [...prev, userMessage]);
     setInput("");
+    setIsLoading(true); // Start loading
 
-    // Simulate AI response
-    setTimeout(() => {
+    try {
+      // 2. Send to n8n Webhook
+      const response = await fetch(N8N_WEBHOOK_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          query: textToSend,
+          userId: userId, // Using the persistent ID
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Network response was not ok");
+      }
+
+      const data = await response.json();
+
+      // 3. Add AI Response
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
-        content: `I'm here to help you with "${textToSend}". This is a demo response from FAST Advisor.`,
+        // Use data.response from your n8n output, fallback if missing
+        content: data.response || "Sorry, I didn't get a valid response from the server.", 
         timestamp: new Date(),
       };
+
       setMessages((prev) => [...prev, assistantMessage]);
-    }, 1000);
+
+    } catch (error) {
+      console.error("Error sending message:", error);
+      const errorMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        role: "assistant",
+        content: "Sorry, I'm having trouble connecting to the campus server right now. Please try again later.",
+        timestamp: new Date(),
+      };
+      setMessages((prev) => [...prev, errorMessage]);
+    } finally {
+      setIsLoading(false); // Stop loading
+    }
   };
 
   const handleVoiceInput = () => {
@@ -162,7 +210,6 @@ export default function Chat() {
         </div>
 
         <div className="flex-1 overflow-y-auto p-3 space-y-6">
-          {/* History Groups */}
           <div>
             <h3 className="text-xs font-semibold text-muted-foreground px-2 mb-2">
               Recent
@@ -186,8 +233,6 @@ export default function Chat() {
             </div>
           </div>
         </div>
-
-        {/* Removed the Profile Section here as requested */}
       </aside>
 
       {/* --- Main Chat Area --- */}
@@ -209,11 +254,7 @@ export default function Chat() {
               onClick={toggleSidebar}
               className="hidden md:flex text-muted-foreground"
             >
-              {isSidebarOpen ? (
-                <Menu className="h-5 w-5" />
-              ) : (
-                <Menu className="h-5 w-5" />
-              )}
+               <Menu className="h-5 w-5" />
             </Button>
             <span className="font-semibold text-sm">
               {activeSessionId
@@ -233,7 +274,7 @@ export default function Chat() {
           )}
         </header>
 
-        {/* Messages List - This area scrolls */}
+        {/* Messages List */}
         <div className="flex-1 overflow-y-auto p-4 md:p-6 scroll-smooth">
           {messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center p-8">
@@ -337,12 +378,26 @@ export default function Chat() {
                   )}
                 </div>
               ))}
+              
+              {/* LOADING INDICATOR */}
+              {isLoading && (
+                 <div className="flex gap-4 w-full justify-start">
+                    <div className="w-8 h-8 rounded-full bg-primary/10 flex-shrink-0 flex items-center justify-center mt-1">
+                      <Bot className="h-5 w-5 text-primary" />
+                    </div>
+                    <div className="flex items-center mt-2">
+                        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                        <span className="ml-2 text-sm text-muted-foreground">Thinking...</span>
+                    </div>
+                 </div>
+              )}
+              
               <div ref={messagesEndRef} />
             </div>
           )}
         </div>
 
-        {/* Input Area - Fixed at bottom via flex layout */}
+        {/* Input Area */}
         <div className="flex-shrink-0 p-4 bg-background border-t border-border w-full z-10">
           <div className="max-w-3xl mx-auto relative flex items-end gap-2 bg-muted/30 p-2 rounded-2xl border border-input focus-within:ring-1 focus-within:ring-ring transition-all">
             <Button
@@ -369,15 +424,20 @@ export default function Chat() {
               placeholder="Ask anything about FAST NU..."
               className="min-h-[44px] max-h-[150px] w-full resize-none border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 px-2 py-3 scrollbar-hide"
               style={{ height: "44px" }}
+              disabled={isLoading}
             />
 
             <Button
               onClick={() => handleSend()}
-              disabled={!input.trim()}
+              disabled={!input.trim() || isLoading}
               size="icon"
               className="h-10 w-10 rounded-xl flex-shrink-0 bg-primary hover:bg-primary/90 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Send className="h-4 w-4 text-white" />
+              {isLoading ? (
+                 <Loader2 className="h-4 w-4 animate-spin text-white" />
+              ) : (
+                 <Send className="h-4 w-4 text-white" />
+              )}
             </Button>
           </div>
         </div>
