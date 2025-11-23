@@ -36,12 +36,6 @@ interface ChatSession {
   date: string;
 }
 
-// --- Mock Data (Sidebar) ---
-const MOCK_HISTORY: ChatSession[] = [
-  { id: "1", title: "CS101 Course Outline", date: "Today" },
-  { id: "2", title: "Cafeteria Menu Prices", date: "Yesterday" },
-];
-
 const SUGGESTIONS = [
   "Best teacher for OOP?",
   "Where is the CS Lab?",
@@ -55,12 +49,14 @@ export default function Chat() {
 
   // State
   const [messages, setMessages] = useState<Message[]>([]);
+  
+  // NEW: State for the Sidebar History
+  const [historySessions, setHistorySessions] = useState<ChatSession[]>([]);
+  
   const [input, setInput] = useState("");
   const [isRecording, setIsRecording] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
-  
-  // New State for API loading and User ID
   const [isLoading, setIsLoading] = useState(false);
   const [userId, setUserId] = useState("");
 
@@ -77,22 +73,34 @@ export default function Chat() {
   // 2. Fetch History when User ID is ready
   useEffect(() => {
     const fetchHistory = async () => {
-      if (!userId) return; // Wait for ID
+      if (!userId) return; 
 
       try {
-        // Call the new n8n History Workflow
         const response = await fetch(`${HISTORY_API_URL}?userId=${userId}`);
         const data = await response.json();
 
         if (data.success && Array.isArray(data.history)) {
-          // Transform JSON timestamps back to Date objects
+          // A. Process Main Chat Messages
           const loadedMessages: Message[] = data.history.map((msg: any) => ({
             id: msg.id,
             role: msg.role,
             content: msg.content,
-            timestamp: new Date(msg.timestamp), // Convert string to Date
+            timestamp: new Date(msg.timestamp),
           }));
           setMessages(loadedMessages);
+
+          // B. Process Sidebar History (Extract User Queries)
+          // We filter for user messages, reverse them (newest top), and map to Sidebar format
+          const sidebarData: ChatSession[] = loadedMessages
+            .filter((msg) => msg.role === 'user')
+            .reverse() 
+            .map((msg) => ({
+              id: msg.id,
+              title: msg.content.length > 30 ? msg.content.substring(0, 30) + "..." : msg.content, // Truncate long queries
+              date: msg.timestamp.toLocaleDateString([], { month: 'short', day: 'numeric' })
+            }));
+          
+          setHistorySessions(sidebarData);
         }
       } catch (error) {
         console.error("Failed to load conversation history:", error);
@@ -118,33 +126,17 @@ export default function Chat() {
   const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
 
   const startNewChat = () => {
-    setMessages([]);
+    // In a continuous chat model, "New Chat" might just clear the view or generate a new User ID.
+    // For now, we will just clear the selection.
     setActiveSessionId(null);
     setInput("");
-    // Optionally create a new User ID here if you want a fresh session entirely
-    // setUserId("user-" + Math.random().toString(36).substr(2, 9)); 
     if (window.innerWidth < 768) setIsSidebarOpen(false);
   };
 
-  const loadSession = (id: string) => {
+  const handleSidebarClick = (id: string) => {
+    // Since we have one continuous history, clicking a sidebar item 
+    // just highlights it for now. (Advanced: You could implement scroll-to-message here)
     setActiveSessionId(id);
-    // Note: If you implement full session management in DB, 
-    // you would fetch specific session ID here instead of mock data.
-    const session = MOCK_HISTORY.find((s) => s.id === id);
-    setMessages([
-      {
-        id: "h1",
-        role: "user",
-        content: session?.title || "Previous query",
-        timestamp: new Date(),
-      },
-      {
-        id: "h2",
-        role: "assistant",
-        content: "Detailed history for this session is mocked.",
-        timestamp: new Date(),
-      },
-    ]);
     if (window.innerWidth < 768) setIsSidebarOpen(false);
   };
 
@@ -153,20 +145,29 @@ export default function Chat() {
     const textToSend = textOverride || input;
     if (!textToSend.trim()) return;
 
+    const tempId = Date.now().toString();
+
     // 1. Add User Message immediately
     const userMessage: Message = {
-      id: Date.now().toString(),
+      id: tempId,
       role: "user",
       content: textToSend,
       timestamp: new Date(),
     };
 
     setMessages((prev) => [...prev, userMessage]);
+    
+    // Update Sidebar immediately with the new query
+    setHistorySessions(prev => [{
+        id: tempId,
+        title: textToSend.length > 30 ? textToSend.substring(0, 30) + "..." : textToSend,
+        date: "Just now"
+    }, ...prev]);
+
     setInput("");
     setIsLoading(true); 
 
     try {
-      // 2. Send to Main n8n Agent Webhook
       const response = await fetch(N8N_WEBHOOK_URL, {
         method: "POST",
         headers: {
@@ -174,7 +175,7 @@ export default function Chat() {
         },
         body: JSON.stringify({
           query: textToSend,
-          userId: userId, // Using the persistent ID
+          userId: userId,
         }),
       });
 
@@ -184,22 +185,21 @@ export default function Chat() {
 
       const data = await response.json();
 
-      // 3. Add AI Response
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
-        content: data.response || "Sorry, I didn't get a valid response from the server.", 
+        content: data.response || "Sorry, I didn't get a valid response.", 
         timestamp: new Date(),
       };
 
       setMessages((prev) => [...prev, assistantMessage]);
 
     } catch (error) {
-      console.error("Error sending message:", error);
+      console.error("Error:", error);
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
-        content: "Sorry, I'm having trouble connecting to the campus server right now. Please try again later.",
+        content: "Sorry, I'm having trouble connecting. Please try again later.",
         timestamp: new Date(),
       };
       setMessages((prev) => [...prev, errorMessage]);
@@ -245,21 +245,29 @@ export default function Chat() {
               Recent
             </h3>
             <div className="space-y-1">
-              {MOCK_HISTORY.map((session) => (
-                <button
-                  key={session.id}
-                  onClick={() => loadSession(session.id)}
-                  className={cn(
-                    "w-full text-left px-3 py-2 rounded-md text-sm flex items-center gap-3 transition-colors",
-                    activeSessionId === session.id
-                      ? "bg-accent text-accent-foreground"
-                      : "hover:bg-muted text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <MessageSquare className="h-4 w-4 flex-shrink-0" />
-                  <span className="truncate">{session.title}</span>
-                </button>
-              ))}
+              {/* CONDITIONAL RENDERING: Show loading state or the list */}
+              {historySessions.length === 0 ? (
+                 <div className="text-xs text-muted-foreground px-2">No recent chats</div>
+              ) : (
+                historySessions.map((session) => (
+                  <button
+                    key={session.id}
+                    onClick={() => handleSidebarClick(session.id)}
+                    className={cn(
+                      "w-full text-left px-3 py-2 rounded-md text-sm flex items-center gap-3 transition-colors",
+                      activeSessionId === session.id
+                        ? "bg-accent text-accent-foreground"
+                        : "hover:bg-muted text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <MessageSquare className="h-4 w-4 flex-shrink-0" />
+                    <div className="flex-1 overflow-hidden">
+                        <span className="truncate block font-medium">{session.title}</span>
+                        <span className="text-[10px] opacity-70 block">{session.date}</span>
+                    </div>
+                  </button>
+                ))
+              )}
             </div>
           </div>
         </div>
@@ -287,9 +295,7 @@ export default function Chat() {
                <Menu className="h-5 w-5" />
             </Button>
             <span className="font-semibold text-sm">
-              {activeSessionId
-                ? MOCK_HISTORY.find((s) => s.id === activeSessionId)?.title
-                : "New Conversation"}
+               FAST Campus Advisor
             </span>
           </div>
           {messages.length > 0 && (
