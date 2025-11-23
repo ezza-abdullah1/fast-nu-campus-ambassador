@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import ReactMarkdown from "react-markdown";
 
 // --- CONFIGURATION ---
 const N8N_WEBHOOK_URL = "https://manal-mukhtar.app.n8n.cloud/webhook/campus-query"; 
@@ -90,13 +91,12 @@ export default function Chat() {
           setMessages(loadedMessages);
 
           // B. Process Sidebar History (Extract User Queries)
-          // We filter for user messages, reverse them (newest top), and map to Sidebar format
           const sidebarData: ChatSession[] = loadedMessages
             .filter((msg) => msg.role === 'user')
             .reverse() 
             .map((msg) => ({
               id: msg.id,
-              title: msg.content.length > 30 ? msg.content.substring(0, 30) + "..." : msg.content, // Truncate long queries
+              title: msg.content.length > 30 ? msg.content.substring(0, 30) + "..." : msg.content,
               date: msg.timestamp.toLocaleDateString([], { month: 'short', day: 'numeric' })
             }));
           
@@ -126,16 +126,12 @@ export default function Chat() {
   const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
 
   const startNewChat = () => {
-    // In a continuous chat model, "New Chat" might just clear the view or generate a new User ID.
-    // For now, we will just clear the selection.
     setActiveSessionId(null);
     setInput("");
     if (window.innerWidth < 768) setIsSidebarOpen(false);
   };
 
   const handleSidebarClick = (id: string) => {
-    // Since we have one continuous history, clicking a sidebar item 
-    // just highlights it for now. (Advanced: You could implement scroll-to-message here)
     setActiveSessionId(id);
     if (window.innerWidth < 768) setIsSidebarOpen(false);
   };
@@ -157,7 +153,7 @@ export default function Chat() {
 
     setMessages((prev) => [...prev, userMessage]);
     
-    // Update Sidebar immediately with the new query
+    // Update Sidebar immediately
     setHistorySessions(prev => [{
         id: tempId,
         title: textToSend.length > 30 ? textToSend.substring(0, 30) + "..." : textToSend,
@@ -245,7 +241,6 @@ export default function Chat() {
               Recent
             </h3>
             <div className="space-y-1">
-              {/* CONDITIONAL RENDERING: Show loading state or the list */}
               {historySessions.length === 0 ? (
                  <div className="text-xs text-muted-foreground px-2">No recent chats</div>
               ) : (
@@ -365,9 +360,21 @@ export default function Chat() {
                           : "bg-muted/50 text-foreground rounded-2xl rounded-tl-sm"
                       )}
                     >
-                      <p className="whitespace-pre-wrap leading-relaxed text-sm md:text-base">
-                        {message.content}
-                      </p>
+                      {/* MARKDOWN RENDERING HERE */}
+                      <div className="text-sm md:text-base leading-relaxed markdown-content">
+                        <ReactMarkdown
+                          components={{
+                            strong: ({node, ...props}) => <span className="font-bold" {...props} />,
+                            ul: ({node, ...props}) => <ul className="list-disc ml-4 my-1" {...props} />,
+                            ol: ({node, ...props}) => <ol className="list-decimal ml-4 my-1" {...props} />,
+                            li: ({node, ...props}) => <li className="my-0.5" {...props} />,
+                            p: ({node, ...props}) => <p className="mb-2 last:mb-0" {...props} />,
+                            a: ({node, ...props}) => <a className="text-blue-500 hover:underline" target="_blank" rel="noopener noreferrer" {...props} />,
+                          }}
+                        >
+                          {message.content}
+                        </ReactMarkdown>
+                      </div>
                     </Card>
 
                     {/* Timestamp & Feedback */}
