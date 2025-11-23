@@ -11,7 +11,7 @@ import {
   Bot,
   User,
   Trash2,
-  Loader2, // Imported Loader icon
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,10 +19,9 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 // --- CONFIGURATION ---
-// PASTE YOUR N8N WEBHOOK URL HERE
 const N8N_WEBHOOK_URL = "https://manal-mukhtar.app.n8n.cloud/webhook/campus-query"; 
+const HISTORY_API_URL = "https://manal-mukhtar.app.n8n.cloud/webhook-test/chat-history"; 
 
-// --- Types ---
 interface Message {
   id: string;
   role: "user" | "assistant";
@@ -37,7 +36,7 @@ interface ChatSession {
   date: string;
 }
 
-// --- Mock Data ---
+// --- Mock Data (Sidebar) ---
 const MOCK_HISTORY: ChatSession[] = [
   { id: "1", title: "CS101 Course Outline", date: "Today" },
   { id: "2", title: "Cafeteria Menu Prices", date: "Yesterday" },
@@ -65,7 +64,7 @@ export default function Chat() {
   const [isLoading, setIsLoading] = useState(false);
   const [userId, setUserId] = useState("");
 
-  // Initialize User ID on mount
+  // 1. Initialize User ID on mount
   useEffect(() => {
     let storedId = localStorage.getItem("campus_agent_userid");
     if (!storedId) {
@@ -74,6 +73,34 @@ export default function Chat() {
     }
     setUserId(storedId);
   }, []);
+
+  // 2. Fetch History when User ID is ready
+  useEffect(() => {
+    const fetchHistory = async () => {
+      if (!userId) return; // Wait for ID
+
+      try {
+        // Call the new n8n History Workflow
+        const response = await fetch(`${HISTORY_API_URL}?userId=${userId}`);
+        const data = await response.json();
+
+        if (data.success && Array.isArray(data.history)) {
+          // Transform JSON timestamps back to Date objects
+          const loadedMessages: Message[] = data.history.map((msg: any) => ({
+            id: msg.id,
+            role: msg.role,
+            content: msg.content,
+            timestamp: new Date(msg.timestamp), // Convert string to Date
+          }));
+          setMessages(loadedMessages);
+        }
+      } catch (error) {
+        console.error("Failed to load conversation history:", error);
+      }
+    };
+
+    fetchHistory();
+  }, [userId]);
 
   // Handle URL params
   useEffect(() => {
@@ -86,7 +113,7 @@ export default function Chat() {
   // Auto-scroll to bottom
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isLoading]); // Added isLoading to dependencies
+  }, [messages, isLoading]);
 
   const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
 
@@ -94,11 +121,15 @@ export default function Chat() {
     setMessages([]);
     setActiveSessionId(null);
     setInput("");
+    // Optionally create a new User ID here if you want a fresh session entirely
+    // setUserId("user-" + Math.random().toString(36).substr(2, 9)); 
     if (window.innerWidth < 768) setIsSidebarOpen(false);
   };
 
   const loadSession = (id: string) => {
     setActiveSessionId(id);
+    // Note: If you implement full session management in DB, 
+    // you would fetch specific session ID here instead of mock data.
     const session = MOCK_HISTORY.find((s) => s.id === id);
     setMessages([
       {
@@ -110,14 +141,14 @@ export default function Chat() {
       {
         id: "h2",
         role: "assistant",
-        content: "History loading is mocked for now.",
+        content: "Detailed history for this session is mocked.",
         timestamp: new Date(),
       },
     ]);
     if (window.innerWidth < 768) setIsSidebarOpen(false);
   };
 
-  // --- UPDATED SEND FUNCTION ---
+  // --- SEND FUNCTION ---
   const handleSend = async (textOverride?: string) => {
     const textToSend = textOverride || input;
     if (!textToSend.trim()) return;
@@ -132,10 +163,10 @@ export default function Chat() {
 
     setMessages((prev) => [...prev, userMessage]);
     setInput("");
-    setIsLoading(true); // Start loading
+    setIsLoading(true); 
 
     try {
-      // 2. Send to n8n Webhook
+      // 2. Send to Main n8n Agent Webhook
       const response = await fetch(N8N_WEBHOOK_URL, {
         method: "POST",
         headers: {
@@ -157,7 +188,6 @@ export default function Chat() {
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
-        // Use data.response from your n8n output, fallback if missing
         content: data.response || "Sorry, I didn't get a valid response from the server.", 
         timestamp: new Date(),
       };
@@ -174,7 +204,7 @@ export default function Chat() {
       };
       setMessages((prev) => [...prev, errorMessage]);
     } finally {
-      setIsLoading(false); // Stop loading
+      setIsLoading(false); 
     }
   };
 
