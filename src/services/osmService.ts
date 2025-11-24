@@ -17,46 +17,44 @@ export interface CampusLocation {
   lon: number;
 }
 
-// FAST NUCES Lahore campus coordinates (example - update with actual coordinates)
+// FAST NUCES Lahore campus coordinates
 export const FAST_LAHORE: CampusLocation = {
   name: "FAST NUCES Lahore",
   lat: 31.4815,
-  lon: 74.3030,
+  lon: 74.3035,
 };
 
-// Calculate distance between two points using Haversine formula
+// --- HELPER FUNCTIONS ---
+
+function toRadians(degrees: number): number {
+  return degrees * (Math.PI / 180);
+}
+
 export function calculateDistance(
   lat1: number,
   lon1: number,
   lat2: number,
   lon2: number
 ): number {
-  const R = 6371; // Earth's radius in kilometers
+  const R = 6371; // Earth's radius in km
   const dLat = toRadians(lat2 - lat1);
   const dLon = toRadians(lon2 - lon1);
-
   const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
     Math.cos(toRadians(lat1)) *
       Math.cos(toRadians(lat2)) *
       Math.sin(dLon / 2) *
       Math.sin(dLon / 2);
-
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  const distance = R * c;
-
-  return Math.round(distance * 100) / 100; // Round to 2 decimal places
+  return Math.round(R * c * 100) / 100;
 }
 
-function toRadians(degrees: number): number {
-  return degrees * (Math.PI / 180);
-}
+// --- FETCHING LOGIC ---
 
-// Fetch nearby places using Overpass API
 export async function fetchNearbyPlaces(
   lat: number,
   lon: number,
-  radius: number = 2000, // radius in meters
+  radius: number = 2000,
   amenityType: string = "hospital"
 ): Promise<NearbyPlace[]> {
   const query = `
@@ -72,228 +70,74 @@ export async function fetchNearbyPlaces(
     const response = await fetch(
       `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`
     );
-
-    if (!response.ok) {
-      throw new Error("Failed to fetch nearby places");
-    }
-
+    if (!response.ok) throw new Error("Failed to fetch nearby places");
     const data = await response.json();
 
-    const places: NearbyPlace[] = data.elements.map((element: any) => {
-      const elementLat = element.lat || element.center?.lat || 0;
-      const elementLon = element.lon || element.center?.lon || 0;
-      const distance = calculateDistance(lat, lon, elementLat, elementLon);
-
+    return data.elements.map((element: any) => {
+      const elLat = element.lat || element.center?.lat || lat;
+      const elLon = element.lon || element.center?.lon || lon;
       return {
         id: element.id.toString(),
         name: element.tags?.name || `${amenityType} (unnamed)`,
         type: amenityType,
-        lat: elementLat,
-        lon: elementLon,
-        distance,
+        lat: elLat,
+        lon: elLon,
+        distance: calculateDistance(lat, lon, elLat, elLon),
         amenity: element.tags?.amenity,
         tags: element.tags,
       };
-    });
-
-    // Sort by distance
-    return places.sort((a, b) => (a.distance || 0) - (b.distance || 0));
+    }).sort((a: any, b: any) => (a.distance || 0) - (b.distance || 0));
   } catch (error) {
     console.error("Error fetching nearby places:", error);
     return [];
   }
 }
 
-// Fetch housing/accommodation using tourism tags (for hostels, guest houses, etc.)
 export async function fetchNearbyHousing(
   lat: number,
   lon: number,
   radius: number = 3000,
   housingType: string = "hostel"
 ): Promise<NearbyPlace[]> {
-  let query = "";
-
-  // Build query based on specific housing type
-  if (housingType === "hostel") {
-    query = `
-      [out:json];
-      (
-        node["tourism"="hostel"](around:${radius},${lat},${lon});
-        way["tourism"="hostel"](around:${radius},${lat},${lon});
-      );
-      out center;
-    `;
-  } else if (housingType === "guest_house") {
-    query = `
-      [out:json];
-      (
-        node["tourism"="guest_house"](around:${radius},${lat},${lon});
-        way["tourism"="guest_house"](around:${radius},${lat},${lon});
-      );
-      out center;
-    `;
-  } else if (housingType === "dormitory") {
-    query = `
-      [out:json];
-      (
-        node["building"="dormitory"](around:${radius},${lat},${lon});
-        way["building"="dormitory"](around:${radius},${lat},${lon});
-      );
-      out center;
-    `;
-  } else {
-    // Default fallback
-    query = `
-      [out:json];
-      (
-        node["tourism"="${housingType}"](around:${radius},${lat},${lon});
-        way["tourism"="${housingType}"](around:${radius},${lat},${lon});
-      );
-      out center;
-    `;
-  }
+  const tagKey = housingType === "dormitory" ? "building" : "tourism";
+  const query = `
+    [out:json];
+    (
+      node["${tagKey}"="${housingType}"](around:${radius},${lat},${lon});
+      way["${tagKey}"="${housingType}"](around:${radius},${lat},${lon});
+    );
+    out center;
+  `;
 
   try {
     const response = await fetch(
       `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`
     );
-
-    if (!response.ok) {
-      throw new Error("Failed to fetch nearby housing");
-    }
-
+    if (!response.ok) throw new Error("Failed to fetch housing");
     const data = await response.json();
 
-    const places: NearbyPlace[] = data.elements.map((element: any) => {
-      const elementLat = element.lat || element.center?.lat || 0;
-      const elementLon = element.lon || element.center?.lon || 0;
-      const distance = calculateDistance(lat, lon, elementLat, elementLon);
-
+    return data.elements.map((element: any) => {
+      const elLat = element.lat || element.center?.lat || lat;
+      const elLon = element.lon || element.center?.lon || lon;
       return {
         id: element.id.toString(),
-        name: element.tags?.name || `${housingType.replace(/_/g, " ")} (unnamed)`,
+        name: element.tags?.name || `${housingType} (unnamed)`,
         type: housingType,
-        lat: elementLat,
-        lon: elementLon,
-        distance,
+        lat: elLat,
+        lon: elLon,
+        distance: calculateDistance(lat, lon, elLat, elLon),
         amenity: element.tags?.tourism || element.tags?.building,
         tags: element.tags,
       };
-    });
-
-    // Sort by distance
-    return places.sort((a, b) => (a.distance || 0) - (b.distance || 0));
+    }).sort((a: any, b: any) => (a.distance || 0) - (b.distance || 0));
   } catch (error) {
-    console.error("Error fetching nearby housing:", error);
+    console.error("Error fetching housing:", error);
     return [];
   }
 }
 
-// Fetch multiple amenity types at once
-export async function fetchMultipleAmenities(
-  lat: number,
-  lon: number,
-  radius: number = 2000,
-  amenityTypes: string[]
-): Promise<Record<string, NearbyPlace[]>> {
-  const results: Record<string, NearbyPlace[]> = {};
+// --- CAMPUS DATA ---
 
-  // Fetch all amenity types in parallel
-  const promises = amenityTypes.map(async (type) => {
-    const places = await fetchNearbyPlaces(lat, lon, radius, type);
-    return { type, places };
-  });
-
-  const allResults = await Promise.all(promises);
-
-  allResults.forEach(({ type, places }) => {
-    results[type] = places;
-  });
-
-  return results;
-}
-
-// Common amenity types for campus areas
-export const AMENITY_TYPES = {
-  HOSPITAL: "hospital",
-  CLINIC: "clinic",
-  RESTAURANT: "restaurant",
-  FAST_FOOD: "fast_food",
-  CAFE: "cafe",
-  BANK: "bank",
-  ATM: "atm",
-  PHARMACY: "pharmacy",
-  PARKING: "parking",
-  FUEL: "fuel",
-  BUS_STOP: "bus_station",
-  LIBRARY: "library",
-  POST_OFFICE: "post_office",
-  POLICE: "police",
-  HOSTEL: "hostel",
-  DORMITORY: "dormitory",
-  GUEST_HOUSE: "guest_house",
-} as const;
-
-// Category groupings
-export const AMENITY_CATEGORIES = {
-  health: ["hospital", "clinic", "pharmacy"],
-  food: ["restaurant", "fast_food", "cafe"],
-  finance: ["bank", "atm"],
-  transport: ["parking", "fuel", "bus_station"],
-  emergency: ["hospital", "police", "fire_station"],
-  utilities: ["post_office", "library"],
-  housing: ["hostel", "dormitory", "guest_house"],
-} as const;
-
-// Get icon name for amenity type
-export function getAmenityIcon(amenityType: string): string {
-  const iconMap: Record<string, string> = {
-    hospital: "Cross",
-    clinic: "Stethoscope",
-    restaurant: "Utensils",
-    fast_food: "Pizza",
-    cafe: "Coffee",
-    bank: "Building",
-    atm: "Banknote",
-    pharmacy: "Pill",
-    parking: "ParkingCircle",
-    fuel: "Fuel",
-    bus_station: "Bus",
-    library: "BookOpen",
-    post_office: "Mail",
-    police: "ShieldAlert",
-    hostel: "Home",
-    dormitory: "Building2",
-    guest_house: "Hotel",
-  };
-  return iconMap[amenityType] || "MapPin";
-}
-
-// Get color for amenity type
-export function getAmenityColor(amenityType: string): string {
-  const colorMap: Record<string, string> = {
-    hospital: "#ef4444", // red
-    clinic: "#f97316", // orange
-    restaurant: "#eab308", // yellow
-    fast_food: "#84cc16", // lime
-    cafe: "#22c55e", // green
-    bank: "#0ea5e9", // blue
-    atm: "#3b82f6", // blue
-    pharmacy: "#8b5cf6", // purple
-    parking: "#6b7280", // gray
-    fuel: "#f59e0b", // amber
-    bus_station: "#14b8a6", // teal
-    library: "#06b6d4", // cyan
-    post_office: "#10b981", // emerald
-    police: "#dc2626", // red
-    hostel: "#a855f7", // purple
-    dormitory: "#7c3aed", // violet
-    guest_house: "#c084fc", // light purple
-  };
-  return colorMap[amenityType] || "#6b7280";
-}
-
-// Campus Facility Interface for on-campus buildings and services
 export interface CampusFacility {
   id: string;
   name: string;
@@ -309,348 +153,273 @@ export interface CampusFacility {
   capacity?: string;
 }
 
-// Campus Facility Categories
+export const AMENITY_TYPES = {
+  HOSPITAL: "hospital",
+  CLINIC: "clinic",
+  RESTAURANT: "restaurant",
+  FAST_FOOD: "fast_food",
+  CAFE: "cafe",
+  BANK: "bank",
+  ATM: "atm",
+  PHARMACY: "pharmacy",
+  HOSTEL: "hostel",
+  DORMITORY: "dormitory",
+  GUEST_HOUSE: "guest_house",
+} as const;
+
 export const CAMPUS_FACILITY_TYPES = {
-  // Health Services
   HEALTH_CENTER: "health_center",
   MEDICAL_ROOM: "medical_room",
-
-  // Campus Services
   IT_SUPPORT: "it_support",
   STUDENT_AFFAIRS: "student_affairs",
   ADMISSIONS: "admissions",
   FINANCE_OFFICE: "finance_office",
-
-  // Academic Facilities
   ACADEMIC_OFFICE: "academic_office",
   LIBRARY: "campus_library",
   COMPUTER_LAB: "computer_lab",
   SCIENCE_LAB: "science_lab",
   ENGINEERING_LAB: "engineering_lab",
-
-  // Sports & Recreation
   SPORTS_COMPLEX: "sports_complex",
   SPORTS_GROUND: "sports_ground",
   INDOOR_SPORTS: "indoor_sports",
-
-  // Other Facilities
   CAFETERIA: "cafeteria",
   AUDITORIUM: "auditorium",
   PRAYER_ROOM: "prayer_room",
   PARKING_AREA: "parking_area",
 } as const;
 
-// Sample campus facilities data (Update these with actual coordinates)
-// These are relative positions around FAST Lahore campus
-export const CAMPUS_FACILITIES: CampusFacility[] = [
-  // Health Services
-
+// --- MANUAL LOCATIONS (Precisely Hardcoded as Requested) ---
+const MANUAL_LOCATIONS: CampusFacility[] = [
   {
-    id: "health-2",
-    name: "Medical Room",
-    type: CAMPUS_FACILITY_TYPES.MEDICAL_ROOM,
-    category: "health",
-    lat: 31.4816,
-    lon: 74.3032,
-    description: "First aid and emergency medical assistance",
-    building: "Outside New Auditorium",
-    hours: "8:00 AM - 6:00 PM",
-  },
-
-  // Campus Services
-  {
-    id: "service-1",
-    name: "IT Support Center",
-    type: CAMPUS_FACILITY_TYPES.IT_SUPPORT,
-    category: "services",
-    lat: 31.4814,
-    lon: 74.3029,
-    description: "Technical support for students - email, LMS, software issues",
-    building: "CS Building",
-    floor: "Ground Floor - Lab 1",
-    hours: "9:00 AM - 5:00 PM",
-    contact: "it.support@nu.edu.pk",
-  },
-  {
-    id: "service-2",
-    name: "Student Affairs Office",
-    type: CAMPUS_FACILITY_TYPES.STUDENT_AFFAIRS,
-    category: "services",
-    lat: 31.4818,
-    lon: 74.3031,
-    description: "Student services, societies, and extracurricular activities",
-    building: "Administrative Block",
-    floor: "Ground Floor",
-    hours: "9:00 AM - 4:00 PM",
-  },
-  {
-    id: "service-3",
-    name: "Admissions Office",
-    type: CAMPUS_FACILITY_TYPES.ADMISSIONS,
-    category: "services",
-    lat: 31.4819,
-    lon: 74.3030,
-    description: "Admissions, enrollment, and registration services",
-    building: "Administrative Block",
-    floor: "1st Floor",
-    hours: "9:00 AM - 4:00 PM",
-  },
-  {
-    id: "service-4",
-    name: "Finance Office",
-    type: CAMPUS_FACILITY_TYPES.FINANCE_OFFICE,
-    category: "services",
-    lat: 31.4818,
-    lon: 74.3029,
-    description: "Fee payments, scholarships, and financial services",
-    building: "Administrative Block",
-    floor: "1st Floor",
-    hours: "9:00 AM - 3:00 PM",
-  },
-
-  // Academic Facilities
-  {
-    id: "academic-1",
-    name: "Academic Office",
-    type: CAMPUS_FACILITY_TYPES.ACADEMIC_OFFICE,
-    category: "academic",
-    lat: 31.4816,
-    lon: 74.3031,
-    description: "Academic records, transcripts, and course registration",
-    building: "Administrative Block",
-    floor: "1st Floor",
-    hours: "9:00 AM - 4:00 PM",
-  },
-  {
-    id: "academic-2",
-    name: "Central Library",
-    type: CAMPUS_FACILITY_TYPES.LIBRARY,
-    category: "academic",
-    lat: 31.4813,
-    lon: 74.3033,
-    description: "Books, research materials, and study areas",
-    building: "Civil Building - Ground Floor",
-    hours: "8:00 AM - 10:00 PM",
-  },
-  {
-    id: "academic-3",
-    name: "Computer Lab 1",
-    type: CAMPUS_FACILITY_TYPES.COMPUTER_LAB,
-    category: "academic",
-    lat: 31.4814,
-    lon: 74.3030,
-    description: "Programming and software development lab",
-    building: "CS Building",
-    floor: "Ground Floor",
-  },
-  
-  // Sports Facilities
-  {
-    id: "sports-1",
-    name: "Sports Complex",
-    type: CAMPUS_FACILITY_TYPES.SPORTS_COMPLEX,
-    category: "sports",
-    lat: 31.4811,
-    lon: 74.3035,
-    description: "Main sports facility with multiple courts and equipment",
-    hours: "7:00 AM - 9:00 PM",
-  },
-  {
-    id: "sports-3",
-    name: "Cricket Ground",
-    type: CAMPUS_FACILITY_TYPES.SPORTS_GROUND,
-    category: "sports",
-    lat: 31.4809,
-    lon: 74.3036,
-    description: "Cricket and football ground",
-    hours: "Daylight hours",
-  },
-  {
-    id: "sports-4",
-    name: "Indoor Sports Arena",
-    type: CAMPUS_FACILITY_TYPES.INDOOR_SPORTS,
-    category: "sports",
-    lat: 31.4810,
-    lon: 74.3034,
-    description: "Badminton, table tennis, and indoor games",
-    building: "Sports Complex",
-    hours: "8:00 AM - 8:00 PM",
-  },
-
-  // Other Facilities
-  {
-    id: "other-1",
-    name: "Main Cafeteria",
-    type: CAMPUS_FACILITY_TYPES.CAFETERIA,
-    category: "facilities",
-    lat: 31.4816,
-    lon: 74.3033,
-    description: "Food and beverages for students and staff",
-    building: "F-Block",
-    hours: "8:00 AM - 6:00 PM",
-  },
-  {
-    id: "other-2",
-    name: "Main Auditorium",
+    id: "loc-audi",
+    name: "New Auditorium",
     type: CAMPUS_FACILITY_TYPES.AUDITORIUM,
     category: "facilities",
-    lat: 31.4817,
-    lon: 74.3032,
-    description: "Main event hall for ceremonies and seminars",
-    building: "Administrative Block",
-    capacity: "500 seats",
+    lat: 31.48102314691331,
+    lon: 74.30274188518526,
+    building: "Auditorium Block",
+    description: "New Central Auditorium"
   },
   {
-    id: "other-3",
-    name: "Prayer Room (Male)",
-    type: CAMPUS_FACILITY_TYPES.PRAYER_ROOM,
-    category: "facilities",
-    lat: 31.4815,
-    lon: 74.3031,
-    description: "Prayer facility for male students",
-    building: "F-block, B-block",
-    floor: "2nd Floor, 3rd Floor",
+    id: "loc-clinic",
+    name: "Community Health Clinic",
+    type: CAMPUS_FACILITY_TYPES.HEALTH_CENTER,
+    category: "health",
+    lat: 31.48095452419267,
+    lon: 74.30283844470979,
+    building: "Clinic",
+    description: "FAST University Lahore & Evercare Hospital Lahore Clinic"
   },
   {
-    id: "other-4",
-    name: "Prayer Room (Female)",
-    type: CAMPUS_FACILITY_TYPES.PRAYER_ROOM,
-    category: "facilities",
-    lat: 31.4815,
-    lon: 74.3029,
-    description: "Prayer facility for female students",
-    building: "F-block, B-block",
-    floor: "2nd Floor, Ground Floor",
+    id: "loc-d-block",
+    name: "Electrical & Management (D-Block)",
+    type: "academic_building",
+    category: "academic",
+    lat: 31.480972823589777,
+    lon: 74.30342853069307,
+    building: "D-Block",
+    description: "Electrical Engineering & Management Department"
   },
   {
-    id: "other-5",
-    name: "Student Parking",
+    id: "loc-basement",
+    name: "Basement Parking",
     type: CAMPUS_FACILITY_TYPES.PARKING_AREA,
     category: "facilities",
-    lat: 31.4820,
-    lon: 74.3028,
-    description: "Designated parking area for students",
-  },
-];
-
-// Campus facility category definitions for filtering
-export const CAMPUS_CATEGORIES = {
-  health: {
-    id: "health",
-    label: "Health Services",
-    types: [CAMPUS_FACILITY_TYPES.HEALTH_CENTER, CAMPUS_FACILITY_TYPES.MEDICAL_ROOM],
-  },
-  services: {
-    id: "services",
-    label: "Campus Services",
-    types: [
-      CAMPUS_FACILITY_TYPES.IT_SUPPORT,
-      CAMPUS_FACILITY_TYPES.STUDENT_AFFAIRS,
-      CAMPUS_FACILITY_TYPES.ADMISSIONS,
-      CAMPUS_FACILITY_TYPES.FINANCE_OFFICE,
-    ],
-  },
-  academic: {
-    id: "academic",
-    label: "Academic Facilities",
-    types: [
-      CAMPUS_FACILITY_TYPES.ACADEMIC_OFFICE,
-      CAMPUS_FACILITY_TYPES.LIBRARY,
-      CAMPUS_FACILITY_TYPES.COMPUTER_LAB,
-      CAMPUS_FACILITY_TYPES.SCIENCE_LAB,
-      CAMPUS_FACILITY_TYPES.ENGINEERING_LAB,
-    ],
-  },
-  sports: {
-    id: "sports",
-    label: "Sports Facilities",
-    types: [
-      CAMPUS_FACILITY_TYPES.SPORTS_COMPLEX,
-      CAMPUS_FACILITY_TYPES.SPORTS_GROUND,
-      CAMPUS_FACILITY_TYPES.INDOOR_SPORTS,
-    ],
-  },
-  facilities: {
-    id: "facilities",
-    label: "Other Facilities",
-    types: [
-      CAMPUS_FACILITY_TYPES.CAFETERIA,
-      CAMPUS_FACILITY_TYPES.AUDITORIUM,
-      CAMPUS_FACILITY_TYPES.PRAYER_ROOM,
-      CAMPUS_FACILITY_TYPES.PARKING_AREA,
-    ],
-  },
-} as const;
-
-// Get campus facilities by category
-export function getCampusFacilitiesByCategory(category: string): CampusFacility[] {
-  return CAMPUS_FACILITIES.filter((facility) => facility.category === category);
-}
-
-// Get all campus facilities
-export function getAllCampusFacilities(): CampusFacility[] {
-  return CAMPUS_FACILITIES;
-}
-
-// Map-visible locations (locations that are readable on the physical campus map)
-export const MAP_VISIBLE_LOCATIONS: CampusFacility[] = [
-  {
-    id: "map-1",
-    name: "Admin Block",
-    type: "administrative",
-    category: "services",
-    lat: 31.4818,
-    lon: 74.3029,
-    description: "Administrative offices including admissions and student affairs",
+    lat: 31.480670883080148,
+    lon: 74.30415272712709,
+    building: "Basement",
+    description: "Underground Parking"
   },
   {
-    id: "map-2",
-    name: "Library",
+    id: "loc-f-block",
+    name: "New Building (F-Block)",
+    type: "academic_building",
+    category: "academic",
+    lat: 31.480387241107806,
+    lon: 74.3042439222336,
+    building: "F-Block",
+    description: "CS Academic Office"
+  },
+  {
+    id: "loc-gate-5",
+    name: "Gate 5 - Parking Gate",
+    type: CAMPUS_FACILITY_TYPES.PARKING_AREA,
+    category: "facilities",
+    lat: 31.480849302589956,
+    lon: 74.30427610874177,
+    description: "University Parking Gate"
+  },
+  {
+    id: "loc-gate-2",
+    name: "Gate 2 - Entrance Gate",
+    type: "gate",
+    category: "facilities",
+    lat: 31.481965560518322,
+    lon: 74.30267214775087,
+    description: "Main Entrance Gate"
+  },
+  {
+    id: "loc-civil",
+    name: "Civil Department",
+    type: "academic_building",
+    category: "academic",
+    lat: 31.481965560518322,
+    lon: 74.30357336997987,
+    building: "Civil Block",
+    description: "Civil Engineering Department"
+  },
+  {
+    id: "loc-library",
+    name: "Justice Gul Muhammad Library",
     type: CAMPUS_FACILITY_TYPES.LIBRARY,
     category: "academic",
-    lat: 31.4820,
-    lon: 74.3033,
-    description: "Central library with books and study areas",
+    lat: 31.481444031832222,
+    lon: 74.30379867553712,
+    building: "Library Block",
+    description: "Main Campus Library"
   },
   {
-    id: "map-3",
-    name: "Cafeteria",
+    id: "loc-cafe-new",
+    name: "New Cafe (Ground Floor)",
     type: CAMPUS_FACILITY_TYPES.CAFETERIA,
     category: "facilities",
-    lat: 31.4819,
-    lon: 74.3035,
-    description: "Main cafeteria for food and beverages",
+    lat: 31.480588535499315,
+    lon: 74.30431365966798,
+    building: "F-Block Ground",
+    description: "New Cafeteria"
   },
   {
-    id: "map-4",
+    id: "loc-basketball",
+    name: "Basketball Court",
+    type: CAMPUS_FACILITY_TYPES.SPORTS_GROUND,
+    category: "sports",
+    lat: 31.48002125019557,
+    lon: 74.30325686931612,
+    description: "Outdoor Basketball Court"
+  },
+  {
+    id: "loc-cs-block",
     name: "CS Block",
     type: "academic_building",
     category: "academic",
-    lat: 31.4815,
-    lon: 74.3030,
-    description: "Computer Science building with labs and classrooms",
+    lat: 31.480876751715122,
+    lon: 74.3030208349228,
+    building: "CS Block",
+    description: "Computer Science Department"
   },
   {
-    id: "map-5",
-    name: "Football Ground",
-    type: CAMPUS_FACILITY_TYPES.SPORTS_GROUND,
-    category: "sports",
-    lat: 31.4812,
-    lon: 74.3032,
-    description: "Sports field for football and outdoor activities",
+    id: "loc-ehall-lab1",
+    name: "E-Hall 1 & 2 / Lab 1",
+    type: "academic_building",
+    category: "academic",
+    lat: 31.481503504548527,
+    lon: 74.30340707302095,
+    building: "Main Block",
+    description: "E-Hall 1 & 2 (First Floor), Lab 1 (Ground Floor)"
   },
   {
-    id: "map-6",
-    name: "Love Garden",
-    type: "garden",
-    category: "facilities",
-    lat: 31.4821,
-    lon: 74.3031,
-    description: "Campus garden and outdoor relaxation area",
+    id: "loc-d-hall",
+    name: "D-Hall",
+    type: "academic_building",
+    category: "academic",
+    lat: 31.481261038621856,
+    lon: 74.30270969867708,
+    building: "Main Block",
+    description: "D-Hall Examination & Lecture Hall"
   },
+  {
+    id: "loc-student-center",
+    name: "Student Center & Admin Offices",
+    type: CAMPUS_FACILITY_TYPES.STUDENT_AFFAIRS,
+    category: "services",
+    lat: 31.481425732527274,
+    lon: 74.30290818214418,
+    building: "Main Block",
+    description: "Student Center (Ground), Academic & Finance Offices (1st Floor)"
+  }
 ];
 
-// Get map-visible locations
+// --- LIVE FETCH + MERGE ---
+export async function fetchCampusFeatures(): Promise<CampusFacility[]> {
+  const lat = FAST_LAHORE.lat;
+  const lon = FAST_LAHORE.lon;
+  const radius = 500; 
+
+  const query = `
+    [out:json];
+    (
+      way(around:${radius},${lat},${lon})["leisure"="garden"];
+      way(around:${radius},${lat},${lon})["leisure"="park"];
+      way(around:${radius},${lat},${lon})["sport"];
+      way(around:${radius},${lat},${lon})["amenity"="place_of_worship"];
+      way(around:${radius},${lat},${lon})["amenity"="cafe"];
+    );
+    out center;
+  `;
+
+  try {
+    const response = await fetch(
+      `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`
+    );
+    
+    let fetchedFeatures: CampusFacility[] = [];
+
+    if (response.ok) {
+      const data = await response.json();
+      fetchedFeatures = data.elements.map((el: any) => {
+        const cLat = el.center?.lat || el.lat;
+        const cLon = el.center?.lon || el.lon;
+        let name = el.tags.name;
+        let type = "facility";
+        let category = "facilities";
+
+        if (el.tags.amenity === "place_of_worship") {
+          type = CAMPUS_FACILITY_TYPES.PRAYER_ROOM;
+          if (!name) name = "Masjid";
+        } 
+        else if (el.tags.leisure === "garden" || el.tags.leisure === "park") {
+          type = "park";
+          if (!name) name = "Garden";
+        }
+        else if (el.tags.sport) {
+          type = CAMPUS_FACILITY_TYPES.SPORTS_GROUND;
+          category = "sports";
+          if (!name) name = "Sports Ground";
+        }
+
+        // Filter out items without names to keep map clean, unless it's a major feature
+        if (!name) return null;
+
+        return {
+          id: `osm-${el.id}`,
+          name: name,
+          type: type,
+          category: category,
+          lat: cLat,
+          lon: cLon,
+          description: "Fetched from Map Data",
+        };
+      }).filter((item: any) => item !== null);
+    }
+
+    // MERGE: Manual locations + Fetched locations
+    return [...MANUAL_LOCATIONS, ...fetchedFeatures];
+
+  } catch (error) {
+    console.error("Failed to fetch live campus features:", error);
+    return MANUAL_LOCATIONS; // Fallback to manual only if fetch fails
+  }
+}
+
+export function getCampusFacilitiesByCategory(facilities: CampusFacility[], category: string): CampusFacility[] {
+  if (category === "all") return facilities;
+  return facilities.filter((facility) => facility.category === category);
+}
+
+// Synchronous fallbacks using manual data
+export function getAllCampusFacilities(): CampusFacility[] {
+  return MANUAL_LOCATIONS;
+}
 export function getMapVisibleLocations(): CampusFacility[] {
-  return MAP_VISIBLE_LOCATIONS;
+  return MANUAL_LOCATIONS;
 }

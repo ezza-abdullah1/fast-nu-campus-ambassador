@@ -32,6 +32,7 @@ import {
   FAST_LAHORE,
   fetchNearbyPlaces,
   fetchNearbyHousing,
+  fetchCampusFeatures,
   NearbyPlace,
   AMENITY_TYPES,
   CampusFacility,
@@ -149,13 +150,28 @@ export default function CampusMap() {
     useState<CampusFacility | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
 
+  // NEW: State for Campus Features
+  const [campusFeatures, setCampusFeatures] = useState<CampusFacility[]>([]);
+  const [campusLoading, setCampusLoading] = useState(true);
+
   const [mapCenter, setMapCenter] = useState<[number, number]>([
     FAST_LAHORE.lat,
     FAST_LAHORE.lon,
   ]);
-  const [mapZoom, setMapZoom] = useState<number>(15);
+  const [mapZoom, setMapZoom] = useState<number>(17);
 
-  // --- Logic (Preserved) ---
+  // 1. Fetch Precise Campus Data on Mount
+  useEffect(() => {
+    const loadFeatures = async () => {
+      setCampusLoading(true);
+      const features = await fetchCampusFeatures();
+      setCampusFeatures(features);
+      setCampusLoading(false);
+    };
+    loadFeatures();
+  }, []);
+
+  // 2. Fetch Nearby Places Logic
   useEffect(() => {
     if (viewMode === "nearby") {
       loadPlacesForCategory(selectedCategory);
@@ -244,7 +260,7 @@ export default function CampusMap() {
 
   const resetMapView = () => {
     setMapCenter([FAST_LAHORE.lat, FAST_LAHORE.lon]);
-    setMapZoom(15);
+    setMapZoom(17);
     setSelectedPlace(null);
     setSelectedFacility(null);
   };
@@ -258,7 +274,7 @@ export default function CampusMap() {
   const switchToNearbyMode = () => {
     setViewMode("nearby");
     setSelectedFacility(null);
-    resetMapView();
+    setMapZoom(15);
   };
 
   const switchToCampusMode = () => {
@@ -268,10 +284,12 @@ export default function CampusMap() {
   };
 
   const currentPlaces = cachedPlaces[selectedCategory] || [];
+  
+  // Use fetched data instead of static
   const currentCampusFacilities =
     selectedCampusCategory === "all"
-      ? getAllCampusFacilities()
-      : getCampusFacilitiesByCategory(selectedCampusCategory);
+      ? campusFeatures
+      : getCampusFacilitiesByCategory(campusFeatures, selectedCampusCategory);
 
   return (
     <div className="min-h-screen px-6 md:px-8 py-6 md:py-8 space-y-6">
@@ -429,7 +447,10 @@ export default function CampusMap() {
             {/* Facilities List */}
             <Card className="flex flex-col">
               <CardHeader>
-                <CardTitle>Campus Facilities</CardTitle>
+                <CardTitle className="flex justify-between items-center">
+                  Facilities
+                  {campusLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+                </CardTitle>
                 <CardDescription>
                   Click on a facility to view location on map
                 </CardDescription>
@@ -494,7 +515,7 @@ export default function CampusMap() {
                   selectedPlace={null}
                   showCampusMarker={true}
                   campusLocation={[FAST_LAHORE.lat, FAST_LAHORE.lon]}
-                  campusFacilities={getMapVisibleLocations()}
+                  campusFacilities={currentCampusFacilities}
                 />
               </div>
             </CardContent>
