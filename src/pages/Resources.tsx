@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Upload,
   Download,
@@ -12,7 +12,10 @@ import {
   Calendar,
   Eye,
   FolderOpen,
+  Loader2,
 } from "lucide-react";
+import { toast } from "sonner";
+import { resourceApi, ResourceData } from "@/services/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -47,54 +50,6 @@ interface Resource {
   fileSize: string;
 }
 
-const mockResources: Resource[] = [
-  {
-    id: "1",
-    fileName: "OOP Lecture Notes - Week 1",
-    course: "Object Oriented Programming",
-    teacher: "Dr. Ahmed",
-    type: "Notes",
-    uploadDate: new Date("2024-01-15"),
-    downloads: 125,
-    views: 340,
-    rating: 4.5,
-    fileSize: "2.4 MB",
-  },
-  {
-    id: "2",
-    fileName: "DSA Past Paper - Fall 2023",
-    course: "Data Structures & Algorithms",
-    type: "Past Paper",
-    uploadDate: new Date("2024-01-10"),
-    downloads: 890,
-    views: 1200,
-    rating: 4.8,
-    fileSize: "1.1 MB",
-  },
-  {
-    id: "3",
-    fileName: "Lab Manual 04 - Pointers",
-    course: "Programming Fundamentals",
-    type: "Assignment",
-    uploadDate: new Date("2024-02-01"),
-    downloads: 56,
-    views: 110,
-    rating: 4.2,
-    fileSize: "500 KB",
-  },
-  {
-    id: "4",
-    fileName: "Calculus II - Integration Rules",
-    course: "Calculus II",
-    type: "Handout",
-    uploadDate: new Date("2024-02-05"),
-    downloads: 210,
-    views: 450,
-    rating: 4.7,
-    fileSize: "1.8 MB",
-  },
-];
-
 // Helper to get icon based on type
 const getFileIcon = (type: string) => {
   switch (type) {
@@ -123,18 +78,84 @@ const getFileColor = (type: string) => {
 };
 
 export default function Resources() {
-  const [resources] = useState<Resource[]>(mockResources);
+  const [resources, setResources] = useState<ResourceData[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState<string>("all");
   const [uploadOpen, setUploadOpen] = useState(false);
 
+  // Form state
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [course, setCourse] = useState("");
+  const [type, setType] = useState("");
+  const [teacher, setTeacher] = useState("");
+
+  // Fetch resources on mount and when filters change
+  useEffect(() => {
+    fetchResources();
+  }, []);
+
+  const fetchResources = async () => {
+    try {
+      setLoading(true);
+      const data = await resourceApi.getResources();
+      setResources(data);
+    } catch (error) {
+      console.error("Error fetching resources:", error);
+      toast.error("Failed to load resources");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleFileUpload = async () => {
+    if (!selectedFile || !course || !type) {
+      toast.error("Please fill in all required fields");
+      return;
+    }
+
+    try {
+      setUploading(true);
+
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+      formData.append("course", course);
+      formData.append("type", type);
+      if (teacher) formData.append("teacher", teacher);
+
+      await resourceApi.uploadResource(formData);
+
+      toast.success("File uploaded successfully!");
+
+      // Reset form
+      setSelectedFile(null);
+      setCourse("");
+      setType("");
+      setTeacher("");
+      setUploadOpen(false);
+
+      // Refresh resources list
+      fetchResources();
+    } catch (error: any) {
+      console.error("Error uploading file:", error);
+      toast.error(error.message || "Failed to upload file");
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const filteredResources = resources.filter((resource) => {
     const matchesSearch =
-      resource.fileName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      resource.file_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       resource.course.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesFilter = filterType === "all" || resource.type === filterType;
     return matchesSearch && matchesFilter;
   });
+
+  const handleDownload = async (resource: ResourceData) => {
+    window.open(resource.drive_url, "_blank");
+  };
 
   return (
     <div className="min-h-screen bg-slate-50/50 px-6 md:px-8 py-6 md:py-8">
@@ -168,19 +189,41 @@ export default function Resources() {
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="grid w-full max-w-sm items-center gap-1.5">
-                <Label htmlFor="file">File</Label>
-                <Input id="file" type="file" className="cursor-pointer" />
+                <Label htmlFor="file">File (PDF or DOCX only) *</Label>
+                <Input
+                  id="file"
+                  type="file"
+                  accept=".pdf,.docx,.doc"
+                  className="cursor-pointer"
+                  onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                />
+                {selectedFile && (
+                  <p className="text-xs text-slate-500">
+                    Selected: {selectedFile.name}
+                  </p>
+                )}
               </div>
               <div className="space-y-1">
-                <Label htmlFor="course">Course Name</Label>
+                <Label htmlFor="course">Course Name *</Label>
                 <Input
                   id="course"
                   placeholder="e.g. Object Oriented Programming"
+                  value={course}
+                  onChange={(e) => setCourse(e.target.value)}
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="type">Document Type</Label>
-                <Select>
+                <Label htmlFor="teacher">Teacher Name (Optional)</Label>
+                <Input
+                  id="teacher"
+                  placeholder="e.g. Dr. Ahmed"
+                  value={teacher}
+                  onChange={(e) => setTeacher(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="type">Document Type *</Label>
+                <Select value={type} onValueChange={setType}>
                   <SelectTrigger id="type">
                     <SelectValue placeholder="Select type" />
                   </SelectTrigger>
@@ -194,9 +237,17 @@ export default function Resources() {
               </div>
               <Button
                 className="w-full mt-2 bg-[#1e3a5f] hover:bg-[#152a45]"
-                onClick={() => setUploadOpen(false)}
+                onClick={handleFileUpload}
+                disabled={uploading || !selectedFile || !course || !type}
               >
-                Upload File
+                {uploading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Uploading...
+                  </>
+                ) : (
+                  "Upload File"
+                )}
               </Button>
             </div>
           </DialogContent>
@@ -234,7 +285,11 @@ export default function Resources() {
 
       {/* 3. Resources Grid */}
       <div className="max-w-7xl mx-auto">
-        {filteredResources.length > 0 ? (
+        {loading ? (
+          <div className="flex justify-center items-center py-20">
+            <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
+          </div>
+        ) : filteredResources.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {filteredResources.map((resource) => (
               <Card
@@ -274,7 +329,7 @@ export default function Resources() {
 
                   <div className="mb-4">
                     <h3 className="font-semibold text-slate-900 line-clamp-1 mb-1 group-hover:text-blue-600 transition-colors">
-                      {resource.fileName}
+                      {resource.file_name}
                     </h3>
                     <p className="text-sm text-slate-500 line-clamp-1">
                       {resource.course}
@@ -288,34 +343,32 @@ export default function Resources() {
                     >
                       {resource.type}
                     </Badge>
-                    <span className="text-xs text-slate-400">
-                      • {resource.fileSize}
-                    </span>
+                    {resource.teacher && (
+                      <span className="text-xs text-slate-400">
+                        • {resource.teacher}
+                      </span>
+                    )}
                   </div>
 
                   <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-slate-400 text-sm">
-                    <div className="flex items-center gap-3">
-                      <div className="flex items-center gap-1">
-                        <Download className="h-3.5 w-3.5" />
-                        <span className="text-xs">{resource.downloads}</span>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Star className="h-3.5 w-3.5 fill-current text-yellow-400" />
-                        <span className="text-xs text-slate-600">
-                          {resource.rating}
-                        </span>
-                      </div>
-                    </div>
                     <div className="text-xs">
-                      {resource.uploadDate.toLocaleDateString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                      })}
+                      {resource.upload_date
+                        ? new Date(resource.upload_date).toLocaleDateString(
+                            undefined,
+                            {
+                              month: "short",
+                              day: "numeric",
+                            }
+                          )
+                        : "N/A"}
                     </div>
                   </div>
 
-                  <div className="mt-4 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                    <Button className="w-full bg-[#1e3a5f] hover:bg-[#152a45] h-9">
+                  <div className="mt-4 opacity-0 opacity-100 transition-opacity duration-200">
+                    <Button
+                      className="w-full bg-[#1e3a5f] hover:bg-[#152a45] h-9"
+                      onClick={() => handleDownload(resource)}
+                    >
                       Download File
                     </Button>
                   </div>
