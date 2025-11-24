@@ -3,7 +3,13 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { toast } from "@/hooks/use-toast";
@@ -19,12 +25,12 @@ export default function Auth() {
     firstName: "",
     lastName: "",
     studentId: "",
-    department: ""
+    department: "",
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const validateFastEmail = (email: string) => {
-    const fastEmailRegex = /^[a-zA-Z0-9._%+-]+@(student\.)?nu\.edu\.pk$/;
+    const fastEmailRegex = /^[a-zA-Z0-9._%+-]+@lhr\.nu\.edu\.pk$/;
     return fastEmailRegex.test(email);
   };
 
@@ -34,7 +40,7 @@ export default function Auth() {
     if (!formData.email) {
       newErrors.email = "Email is required";
     } else if (!validateFastEmail(formData.email)) {
-      newErrors.email = "Please use your FAST NU email (@nu.edu.pk or @student.nu.edu.pk)";
+      newErrors.email = "Please use your FAST NU email (@lhr.nu.edu.pk)";
     }
 
     if (!formData.password) {
@@ -78,7 +84,7 @@ export default function Auth() {
     setLoading(true);
     try {
       // Simulate login process
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      await new Promise((resolve) => setTimeout(resolve, 1500));
       toast({
         title: "Welcome back!",
         description: "Successfully logged in to FAST Advisor",
@@ -102,7 +108,7 @@ export default function Auth() {
     setLoading(true);
     try {
       // Simulate signup process
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      await new Promise((resolve) => setTimeout(resolve, 2000));
       toast({
         title: "Account created!",
         description: "Please check your email to verify your account",
@@ -119,19 +125,19 @@ export default function Auth() {
   };
 
   const handleInputChange = (field: string, value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
+    setFormData((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) {
-      setErrors(prev => ({ ...prev, [field]: "" }));
+      setErrors((prev) => ({ ...prev, [field]: "" }));
     }
   };
 
   const departments = [
     "Computer Science",
-    "Software Engineering", 
+    "Software Engineering",
     "Computer Engineering",
     "Electrical Engineering",
     "Management Sciences",
-    "Accounting & Finance"
+    "Accounting & Finance",
   ];
 
   return (
@@ -148,13 +154,17 @@ export default function Auth() {
             <span className="text-2xl font-bold">FAST Advisor</span>
           </Link>
           <h1 className="text-2xl font-semibold">Welcome to Campus</h1>
-          <p className="text-muted-foreground">Access your academic guidance platform</p>
+          <p className="text-muted-foreground">
+            Access your academic guidance platform
+          </p>
         </div>
 
         {/* Auth Form */}
         <Card className="border-0 shadow-lg">
           <CardHeader className="space-y-1 pb-4">
-            <CardTitle className="text-xl text-center">Student Portal</CardTitle>
+            <CardTitle className="text-xl text-center">
+              Student Portal
+            </CardTitle>
             <CardDescription className="text-center">
               Use your FAST NU credentials to continue
             </CardDescription>
@@ -179,12 +189,16 @@ export default function Auth() {
                         placeholder="your.name@nu.edu.pk"
                         className="pl-10"
                         value={formData.email}
-                        onChange={(e) => handleInputChange("email", e.target.value)}
+                        onChange={(e) =>
+                          handleInputChange("email", e.target.value)
+                        }
                       />
                     </div>
                     {errors.email && (
                       <Alert variant="destructive" className="py-2">
-                        <AlertDescription className="text-sm">{errors.email}</AlertDescription>
+                        <AlertDescription className="text-sm">
+                          {errors.email}
+                        </AlertDescription>
                       </Alert>
                     )}
                   </div>
@@ -199,7 +213,9 @@ export default function Auth() {
                         placeholder="Enter your password"
                         className="pl-10 pr-10"
                         value={formData.password}
-                        onChange={(e) => handleInputChange("password", e.target.value)}
+                        onChange={(e) =>
+                          handleInputChange("password", e.target.value)
+                        }
                       />
                       <Button
                         type="button"
@@ -217,7 +233,9 @@ export default function Auth() {
                     </div>
                     {errors.password && (
                       <Alert variant="destructive" className="py-2">
-                        <AlertDescription className="text-sm">{errors.password}</AlertDescription>
+                        <AlertDescription className="text-sm">
+                          {errors.password}
+                        </AlertDescription>
                       </Alert>
                     )}
                   </div>
@@ -238,10 +256,14 @@ export default function Auth() {
                         id="firstName"
                         placeholder="John"
                         value={formData.firstName}
-                        onChange={(e) => handleInputChange("firstName", e.target.value)}
+                        onChange={(e) =>
+                          handleInputChange("firstName", e.target.value)
+                        }
                       />
                       {errors.firstName && (
-                        <p className="text-sm text-destructive">{errors.firstName}</p>
+                        <p className="text-sm text-destructive">
+                          {errors.firstName}
+                        </p>
                       )}
                     </div>
                     <div className="space-y-2">
@@ -250,10 +272,14 @@ export default function Auth() {
                         id="lastName"
                         placeholder="Doe"
                         value={formData.lastName}
-                        onChange={(e) => handleInputChange("lastName", e.target.value)}
+                        onChange={(e) =>
+                          handleInputChange("lastName", e.target.value)
+                        }
                       />
                       {errors.lastName && (
-                        <p className="text-sm text-destructive">{errors.lastName}</p>
+                        <p className="text-sm text-destructive">
+                          {errors.lastName}
+                        </p>
                       )}
                     </div>
                   </div>
@@ -268,12 +294,16 @@ export default function Auth() {
                         placeholder="your.name@nu.edu.pk"
                         className="pl-10"
                         value={formData.email}
-                        onChange={(e) => handleInputChange("email", e.target.value)}
+                        onChange={(e) =>
+                          handleInputChange("email", e.target.value)
+                        }
                       />
                     </div>
                     {errors.email && (
                       <Alert variant="destructive" className="py-2">
-                        <AlertDescription className="text-sm">{errors.email}</AlertDescription>
+                        <AlertDescription className="text-sm">
+                          {errors.email}
+                        </AlertDescription>
                       </Alert>
                     )}
                   </div>
@@ -285,10 +315,14 @@ export default function Auth() {
                         id="studentId"
                         placeholder="21K-1234"
                         value={formData.studentId}
-                        onChange={(e) => handleInputChange("studentId", e.target.value)}
+                        onChange={(e) =>
+                          handleInputChange("studentId", e.target.value)
+                        }
                       />
                       {errors.studentId && (
-                        <p className="text-sm text-destructive">{errors.studentId}</p>
+                        <p className="text-sm text-destructive">
+                          {errors.studentId}
+                        </p>
                       )}
                     </div>
                     <div className="space-y-2">
@@ -297,15 +331,21 @@ export default function Auth() {
                         id="department"
                         className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                         value={formData.department}
-                        onChange={(e) => handleInputChange("department", e.target.value)}
+                        onChange={(e) =>
+                          handleInputChange("department", e.target.value)
+                        }
                       >
                         <option value="">Select Department</option>
                         {departments.map((dept) => (
-                          <option key={dept} value={dept}>{dept}</option>
+                          <option key={dept} value={dept}>
+                            {dept}
+                          </option>
                         ))}
                       </select>
                       {errors.department && (
-                        <p className="text-sm text-destructive">{errors.department}</p>
+                        <p className="text-sm text-destructive">
+                          {errors.department}
+                        </p>
                       )}
                     </div>
                   </div>
@@ -320,7 +360,9 @@ export default function Auth() {
                         placeholder="Create a password (min. 6 characters)"
                         className="pl-10 pr-10"
                         value={formData.password}
-                        onChange={(e) => handleInputChange("password", e.target.value)}
+                        onChange={(e) =>
+                          handleInputChange("password", e.target.value)
+                        }
                       />
                       <Button
                         type="button"
@@ -338,7 +380,9 @@ export default function Auth() {
                     </div>
                     {errors.password && (
                       <Alert variant="destructive" className="py-2">
-                        <AlertDescription className="text-sm">{errors.password}</AlertDescription>
+                        <AlertDescription className="text-sm">
+                          {errors.password}
+                        </AlertDescription>
                       </Alert>
                     )}
                   </div>
@@ -353,12 +397,16 @@ export default function Auth() {
                         placeholder="Confirm your password"
                         className="pl-10"
                         value={formData.confirmPassword}
-                        onChange={(e) => handleInputChange("confirmPassword", e.target.value)}
+                        onChange={(e) =>
+                          handleInputChange("confirmPassword", e.target.value)
+                        }
                       />
                     </div>
                     {errors.confirmPassword && (
                       <Alert variant="destructive" className="py-2">
-                        <AlertDescription className="text-sm">{errors.confirmPassword}</AlertDescription>
+                        <AlertDescription className="text-sm">
+                          {errors.confirmPassword}
+                        </AlertDescription>
                       </Alert>
                     )}
                   </div>
