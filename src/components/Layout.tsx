@@ -1,3 +1,4 @@
+<<<<<<< Updated upstream
 import { useState, useEffect } from "react";
 import { Outlet, Link, useLocation } from "react-router-dom";
 import {
@@ -5,6 +6,16 @@ import {
   MessageSquare,
   FolderOpen,
   Map,
+=======
+import { useState } from "react";
+import { Outlet, Link, useLocation, Navigate } from "react-router-dom";
+import { 
+  Home, 
+  MessageSquare, 
+  FolderOpen, 
+  Map, 
+  Settings,
+>>>>>>> Stashed changes
   Menu,
   X,
   LogIn,
@@ -14,6 +25,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+<<<<<<< Updated upstream
 import {
   Sheet,
   SheetContent,
@@ -27,17 +39,44 @@ const navigationItems = [
   { name: "Chat", path: "/chat", icon: MessageSquare },
   { name: "Resources", path: "/resources", icon: FolderOpen },
   { name: "Explore", path: "/map", icon: Map },
+=======
+import { useUserRole } from "@/hooks/useUserRole";
+
+const navigationItems = [
+  { name: "Dashboard", path: "/", icon: Home, authRequired: false },
+  { name: "Chat", path: "/chat", icon: MessageSquare, authRequired: false },
+  { name: "Resources", path: "/resources", icon: FolderOpen, authRequired: true },
+  { name: "Campus Map", path: "/map", icon: Map, authRequired: false },
+  { name: "Admin", path: "/admin", icon: Settings, adminOnly: true },
+>>>>>>> Stashed changes
 ];
 
 export default function Layout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
+  const { user, isAdmin, loading } = useUserRole();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
+  // Filter navigation items based on auth state and role
+  const visibleNavItems = navigationItems.filter(item => {
+    if (item.adminOnly) return isAdmin;
+    if (item.authRequired) return !!user;
+    return true;
+  });
 
   // Scroll to top on route change
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
+<<<<<<< Updated upstream
   return (
     <div className="min-h-screen flex flex-col w-full bg-background">
       {/* Top Navigation Bar */}
@@ -149,6 +188,31 @@ export default function Layout() {
           </div>
         </div>
       </header>
+=======
+        {/* Navigation */}
+        <nav className="p-4 space-y-2">
+          {visibleNavItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = location.pathname === item.path;
+            
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors",
+                  "hover:bg-muted",
+                  isActive && "bg-primary text-primary-foreground hover:bg-primary/90"
+                )}
+              >
+                <Icon className="h-5 w-5 flex-shrink-0" />
+                {sidebarOpen && <span className="font-medium">{item.name}</span>}
+              </Link>
+            );
+          })}
+        </nav>
+      </aside>
+>>>>>>> Stashed changes
 
       {/* Main Content */}
       <main className="flex-1">

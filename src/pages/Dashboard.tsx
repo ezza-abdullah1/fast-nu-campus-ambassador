@@ -1,15 +1,24 @@
+<<<<<<< Updated upstream
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   BookOpen,
   MapPin,
   Utensils,
+=======
+import { Link, useNavigate } from "react-router-dom";
+import { 
+  BookOpen, 
+  MapPin, 
+  Utensils, 
+>>>>>>> Stashed changes
   AlertCircle,
   Search,
   Sparkles,
   ArrowRight,
   Building2,
   Clock,
+<<<<<<< Updated upstream
   Phone,
   Mail,
   Users,
@@ -94,6 +103,114 @@ export default function Dashboard() {
             Ask about course details, find a classroom, or check today's
             cafeteria menu.
           </p>
+=======
+  MessageSquare,
+  LogIn,
+  LogOut
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useUserRole } from "@/hooks/useUserRole";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+
+const useCases = [
+  {
+    title: "Academic Guidance",
+    description: "Get teacher recommendations, course info, and schedules",
+    icon: GraduationCap,
+    color: "from-blue-500 to-blue-600",
+    link: "/chat?topic=academic"
+  },
+  {
+    title: "Campus Navigation",
+    description: "Find buildings, labs, offices, and facilities",
+    icon: MapPin,
+    color: "from-green-500 to-green-600",
+    link: "/map"
+  },
+  {
+    title: "Food & Dining",
+    description: "Explore cafe menus and nearby restaurants",
+    icon: Utensils,
+    color: "from-orange-500 to-orange-600",
+    link: "/chat?topic=dining"
+  },
+  {
+    title: "Emergency Services",
+    description: "Quick access to hospitals and emergency contacts",
+    icon: AlertCircle,
+    color: "from-red-500 to-red-600",
+    link: "/chat?topic=emergency"
+  },
+];
+
+const quickActions = [
+  { label: "Best Teacher for OOP", query: "Who is the best teacher for OOP?" },
+  { label: "Academic Calendar", query: "Show me the academic calendar" },
+  { label: "Nearest Hospital", query: "Where is the nearest hospital?" },
+  { label: "Cafe Menu", query: "What's on the cafe menu today?" },
+];
+
+export default function Dashboard() {
+  const { user } = useUserRole();
+  const navigate = useNavigate();
+  const { toast } = useToast();
+
+  const handleLogout = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      toast({
+        title: "Error",
+        description: "Failed to log out. Please try again.",
+        variant: "destructive",
+      });
+    } else {
+      toast({
+        title: "Success",
+        description: "You have been logged out successfully.",
+      });
+      navigate("/");
+    }
+  };
+
+  return (
+    <div className="min-h-screen p-8">
+      {/* Hero Section */}
+      <section className="mb-12">
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-secondary p-8 md:p-12 text-white">
+          <div className="relative z-10">
+            <h1 className="text-4xl md:text-5xl font-bold mb-4">
+              Welcome to FAST NU Campus Advisor
+            </h1>
+            <p className="text-lg md:text-xl opacity-90 mb-6 max-w-2xl">
+              Your intelligent guide to academics, campus navigation, dining, and emergency services. 
+              Get instant answers in English or Urdu.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-3">
+              {user ? (
+                <Button 
+                  size="lg" 
+                  variant="secondary" 
+                  className="hover-lift"
+                  onClick={handleLogout}
+                >
+                  <LogOut className="mr-2 h-5 w-5" />
+                  Logout
+                </Button>
+              ) : (
+                <Link to="/auth">
+                  <Button size="lg" variant="secondary" className="hover-lift">
+                    <LogIn className="mr-2 h-5 w-5" />
+                    Student Login
+                  </Button>
+                </Link>
+              )}
+            </div>
+          </div>
+          <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl" />
+          <div className="absolute bottom-0 left-0 w-64 h-64 bg-white/10 rounded-full blur-3xl" />
+>>>>>>> Stashed changes
         </div>
 
         <div className="relative max-w-2xl mx-auto">

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,8 +14,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { toast } from "@/hooks/use-toast";
 import { Eye, EyeOff, GraduationCap, Mail, Lock } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 
 export default function Auth() {
+  const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
@@ -29,6 +31,23 @@ export default function Auth() {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  useEffect(() => {
+    // Check if user is already logged in
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) {
+        navigate("/");
+      }
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session) {
+        navigate("/");
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, [navigate]);
+
   const validateFastEmail = (email: string) => {
     const fastEmailRegex = /^[a-zA-Z0-9._%+-]+@lhr\.nu\.edu\.pk$/;
     return fastEmailRegex.test(email);
@@ -40,7 +59,11 @@ export default function Auth() {
     if (!formData.email) {
       newErrors.email = "Email is required";
     } else if (!validateFastEmail(formData.email)) {
+<<<<<<< Updated upstream
       newErrors.email = "Please use your FAST NU email (@lhr.nu.edu.pk)";
+=======
+      newErrors.email = "Please use your FAST NU Lahore email (@lhr.nu.edu.pk)";
+>>>>>>> Stashed changes
     }
 
     if (!formData.password) {
@@ -83,17 +106,34 @@ export default function Auth() {
 
     setLoading(true);
     try {
+<<<<<<< Updated upstream
       // Simulate login process
       await new Promise((resolve) => setTimeout(resolve, 1500));
+=======
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: formData.email,
+        password: formData.password,
+      });
+
+      if (error) {
+        toast({
+          title: "Login failed",
+          description: error.message,
+          variant: "destructive",
+        });
+        return;
+      }
+
+>>>>>>> Stashed changes
       toast({
         title: "Welcome back!",
         description: "Successfully logged in to FAST Advisor",
       });
-      // Navigate to dashboard (would be handled by auth state in real app)
-    } catch (error) {
+      // Navigation handled by useEffect auth state listener
+    } catch (error: any) {
       toast({
         title: "Login failed",
-        description: "Please check your credentials and try again",
+        description: error?.message || "An unexpected error occurred",
         variant: "destructive",
       });
     } finally {
@@ -107,16 +147,53 @@ export default function Auth() {
 
     setLoading(true);
     try {
+<<<<<<< Updated upstream
       // Simulate signup process
       await new Promise((resolve) => setTimeout(resolve, 2000));
+=======
+      const { data, error } = await supabase.auth.signUp({
+        email: formData.email,
+        password: formData.password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/`,
+          data: {
+            first_name: formData.firstName,
+            last_name: formData.lastName,
+            student_id: formData.studentId,
+            department: formData.department,
+          },
+        },
+      });
+
+      if (error) {
+        toast({
+          title: "Signup failed",
+          description: error.message,
+          variant: "destructive",
+        });
+        return;
+      }
+
+>>>>>>> Stashed changes
       toast({
         title: "Account created!",
-        description: "Please check your email to verify your account",
+        description: "Please check your email to verify your account before logging in",
       });
-    } catch (error) {
+      
+      // Clear form
+      setFormData({
+        email: "",
+        password: "",
+        confirmPassword: "",
+        firstName: "",
+        lastName: "",
+        studentId: "",
+        department: ""
+      });
+    } catch (error: any) {
       toast({
         title: "Signup failed",
-        description: "An error occurred while creating your account",
+        description: error?.message || "An error occurred while creating your account",
         variant: "destructive",
       });
     } finally {
@@ -186,7 +263,7 @@ export default function Auth() {
                       <Input
                         id="login-email"
                         type="email"
-                        placeholder="your.name@nu.edu.pk"
+                        placeholder="your.name@lhr.nu.edu.pk"
                         className="pl-10"
                         value={formData.email}
                         onChange={(e) =>
@@ -291,7 +368,7 @@ export default function Auth() {
                       <Input
                         id="signup-email"
                         type="email"
-                        placeholder="your.name@nu.edu.pk"
+                        placeholder="your.name@lhr.nu.edu.pk"
                         className="pl-10"
                         value={formData.email}
                         onChange={(e) =>
