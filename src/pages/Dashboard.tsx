@@ -18,16 +18,40 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { useAuth } from "@/contexts/AuthContext";
 
 export default function Dashboard() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
+  const { isAuthenticated } = useAuth();
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAuthenticated) {
+      navigate('/auth');
+      return;
+    }
     if (searchQuery.trim()) {
       navigate(`/chat?q=${encodeURIComponent(searchQuery)}`);
     }
+  };
+
+  const handleFeatureClick = (link: string, e: React.MouseEvent) => {
+    e.preventDefault();
+    if (!isAuthenticated && (link.includes('/chat') || link.includes('/map') || link.includes('/resources'))) {
+      navigate('/auth');
+      return;
+    }
+    navigate(link);
+  };
+
+  const handleMapClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (!isAuthenticated) {
+      navigate('/auth');
+      return;
+    }
+    navigate('/map');
   };
 
   const suggestionChips = [
@@ -142,8 +166,11 @@ export default function Dashboard() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {features.map((feature, idx) => (
-            <Link key={idx} to={feature.link} className="group h-full">
-              <Card className="h-full border-slate-200 hover:border-blue-200 hover:shadow-md transition-all duration-300 cursor-pointer">
+            <div key={idx} className="group h-full">
+              <Card 
+                className="h-full border-slate-200 hover:border-blue-200 hover:shadow-md transition-all duration-300 cursor-pointer"
+                onClick={(e) => handleFeatureClick(feature.link, e)}
+              >
                 <CardHeader className="pb-4">
                   <div
                     className={`w-12 h-12 rounded-xl ${feature.bg} ${feature.color} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform`}
@@ -160,7 +187,7 @@ export default function Dashboard() {
                   </p>
                 </CardContent>
               </Card>
-            </Link>
+            </div>
           ))}
         </div>
       </section>
@@ -186,11 +213,12 @@ export default function Dashboard() {
                 </p>
               </div>
               <div className="pt-4 w-full">
-                <Link to="/map">
-                  <Button className="bg-white text-slate-900 hover:bg-slate-100 w-full sm:w-auto">
-                    Open Map <ArrowRight className="ml-2 h-4 w-4" />
-                  </Button>
-                </Link>
+                <Button 
+                  className="bg-white text-slate-900 hover:bg-slate-100 w-full sm:w-auto"
+                  onClick={handleMapClick}
+                >
+                  Open Map <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
               </div>
             </CardContent>
           </Card>

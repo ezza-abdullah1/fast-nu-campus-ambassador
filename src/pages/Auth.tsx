@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,7 +12,8 @@ import {
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { toast } from "@/hooks/use-toast";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
 import { Eye, EyeOff, GraduationCap, Mail, Lock } from "lucide-react";
 
 export default function Auth() {
@@ -28,6 +29,19 @@ export default function Auth() {
     department: "",
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { toast } = useToast();
+  const { signIn, signUp, isAuthenticated } = useAuth();
+
+  // Redirect if already authenticated
+  useEffect(() => {
+    if (isAuthenticated) {
+      const from = location.state?.from?.pathname || '/';
+      navigate(from, { replace: true });
+    }
+  }, [isAuthenticated, navigate, location]);
 
   const validateFastEmail = (email: string) => {
     const fastEmailRegex = /^[a-zA-Z0-9._%+-]+@lhr\.nu\.edu\.pk$/;
@@ -83,19 +97,10 @@ export default function Auth() {
 
     setLoading(true);
     try {
-      // Simulate login process
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      toast({
-        title: "Welcome back!",
-        description: "Successfully logged in to FAST Advisor",
-      });
-      // Navigate to dashboard (would be handled by auth state in real app)
+      await signIn(formData.email, formData.password);
+      // Navigation will be handled by the useEffect hook above
     } catch (error) {
-      toast({
-        title: "Login failed",
-        description: "Please check your credentials and try again",
-        variant: "destructive",
-      });
+      // Error handling is done in the signIn function
     } finally {
       setLoading(false);
     }
@@ -107,18 +112,17 @@ export default function Auth() {
 
     setLoading(true);
     try {
-      // Simulate signup process
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      toast({
-        title: "Account created!",
-        description: "Please check your email to verify your account",
-      });
+      const userData = {
+        firstName: formData.firstName,
+        lastName: formData.lastName,
+        studentId: formData.studentId,
+        department: formData.department,
+      };
+      
+      await signUp(formData.email, formData.password, userData);
+      // Navigation will be handled by the useEffect hook above
     } catch (error) {
-      toast({
-        title: "Signup failed",
-        description: "An error occurred while creating your account",
-        variant: "destructive",
-      });
+      // Error handling is done in the signUp function
     } finally {
       setLoading(false);
     }

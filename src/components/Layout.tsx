@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Outlet, Link, useLocation } from "react-router-dom";
+import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Home,
   MessageSquare,
@@ -8,6 +8,7 @@ import {
   Menu,
   X,
   LogIn,
+  LogOut,
   Bell,
   User,
   GraduationCap,
@@ -21,6 +22,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { useAuth } from "@/contexts/AuthContext";
 import logoImage from "@/assets/logo.png";
 
 const navigationItems = [
@@ -33,11 +35,35 @@ const navigationItems = [
 export default function Layout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const { isAuthenticated, signOut, loading } = useAuth();
 
   // Scroll to top on route change
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
+
+  const handleAuthAction = async () => {
+    if (isAuthenticated) {
+      try {
+        await signOut();
+        navigate('/');
+      } catch (error) {
+        console.error('Logout error:', error);
+      }
+    } else {
+      navigate('/auth');
+    }
+  };
+
+  // Filter navigation items based on authentication status
+  const getFilteredNavigationItems = () => {
+    if (isAuthenticated) {
+      return navigationItems; // Show all items for authenticated users
+    } else {
+      return []; // Hide all navigation tabs when not authenticated
+    }
+  };
 
   return (
     <div className="min-h-screen flex flex-col w-full bg-background">
@@ -75,7 +101,7 @@ export default function Layout() {
 
           {/* Desktop Navigation - Centered */}
           <nav className="hidden md:flex items-center gap-1 flex-1 justify-center mx-8">
-            {navigationItems.map((item) => {
+            {getFilteredNavigationItems().map((item) => {
               const Icon = item.icon;
               const isActive = location.pathname === item.path;
 
@@ -100,20 +126,34 @@ export default function Layout() {
 
           {/* Right Side Actions */}
           <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="hidden md:flex text-muted-foreground hover:text-foreground"
-            >
-              <Bell className="h-5 w-5" />
-            </Button>
-
-            <Link to="/auth" className="hidden md:block">
-              <Button size="sm" className="bg-[#1e3a5f] hover:bg-[#152a45] shadow-sm">
-                <LogIn className="h-4 w-4 mr-2" />
-                Login
+            {isAuthenticated && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="hidden md:flex text-muted-foreground hover:text-foreground"
+              >
+                <Bell className="h-5 w-5" />
               </Button>
-            </Link>
+            )}
+
+            <Button 
+              size="sm" 
+              className="hidden md:flex bg-[#1e3a5f] hover:bg-[#152a45] shadow-sm"
+              onClick={handleAuthAction}
+              disabled={loading}
+            >
+              {isAuthenticated ? (
+                <>
+                  <LogOut className="h-4 w-4 mr-2" />
+                  Logout
+                </>
+              ) : (
+                <>
+                  <LogIn className="h-4 w-4 mr-2" />
+                  Login
+                </>
+              )}
+            </Button>
 
             {/* Mobile Menu Button */}
             <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
@@ -151,7 +191,7 @@ export default function Layout() {
                   </SheetTitle>
                 </SheetHeader>
                 <nav className="mt-6 space-y-2">
-                  {navigationItems.map((item) => {
+                  {getFilteredNavigationItems().map((item) => {
                     const Icon = item.icon;
                     const isActive = location.pathname === item.path;
 
@@ -173,12 +213,26 @@ export default function Layout() {
                     );
                   })}
                   <div className="pt-4 border-t">
-                    <Link to="/auth" onClick={() => setMobileMenuOpen(false)}>
-                      <Button className="w-full bg-[#1e3a5f] hover:bg-[#152a45]">
-                        <LogIn className="h-4 w-4 mr-2" />
-                        Student Login
-                      </Button>
-                    </Link>
+                    <Button 
+                      className="w-full bg-[#1e3a5f] hover:bg-[#152a45]"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        handleAuthAction();
+                      }}
+                      disabled={loading}
+                    >
+                      {isAuthenticated ? (
+                        <>
+                          <LogOut className="h-4 w-4 mr-2" />
+                          Logout
+                        </>
+                      ) : (
+                        <>
+                          <LogIn className="h-4 w-4 mr-2" />
+                          Student Login
+                        </>
+                      )}
+                    </Button>
                   </div>
                 </nav>
               </SheetContent>
