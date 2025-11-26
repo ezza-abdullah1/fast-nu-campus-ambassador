@@ -21,6 +21,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import logoImage from "@/assets/logo.png";
 
 const navigationItems = [
   { name: "Dashboard", path: "/", icon: Home },
@@ -45,11 +46,30 @@ export default function Layout() {
         <div className="flex h-16 items-center px-6 md:px-8 w-full">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2">
-            <img
-              src="/logo.png"
-              alt="FAST NUCES Lahore"
-              className="w-12 h-12 rounded-full object-cover shadow-md"
-            />
+            <div className="w-12 h-12 rounded-full bg-[#1e3a5f] flex items-center justify-center shadow-md">
+              <img
+                src={logoImage}
+                alt="FAST NUCES Lahore"
+                className="w-10 h-10 rounded-full object-cover"
+                onError={(e) => {
+                  // Fallback to icon if image fails to load
+                  const target = e.target as HTMLImageElement;
+                  target.style.display = 'none';
+                  const parent = target.parentElement;
+                  if (parent && !parent.querySelector('.fallback-icon')) {
+                    parent.innerHTML = '<div class="fallback-icon text-white font-bold text-lg">F</div>';
+                  }
+                }}
+                onLoad={(e) => {
+                  // Hide background if image loads successfully
+                  const target = e.target as HTMLImageElement;
+                  const parent = target.parentElement;
+                  if (parent) {
+                    parent.style.backgroundColor = 'transparent';
+                  }
+                }}
+              />
+            </div>
             <span className="font-bold text-xl hidden sm:inline-block">FAST Advisor</span>
           </Link>
 
@@ -105,11 +125,28 @@ export default function Layout() {
               <SheetContent side="right" className="w-64">
                 <SheetHeader>
                   <SheetTitle className="flex items-center gap-2">
-                    <img
-                      src="/logo.png"
-                      alt="FAST NUCES Lahore"
-                      className="w-8 h-8 rounded-full object-cover"
-                    />
+                    <div className="w-8 h-8 rounded-full bg-[#1e3a5f] flex items-center justify-center">
+                      <img
+                        src={logoImage}
+                        alt="FAST NUCES Lahore"
+                        className="w-7 h-7 rounded-full object-cover"
+                        onError={(e) => {
+                          const target = e.target as HTMLImageElement;
+                          target.style.display = 'none';
+                          const parent = target.parentElement;
+                          if (parent && !parent.querySelector('.fallback-icon')) {
+                            parent.innerHTML = '<div class="fallback-icon text-white font-bold text-sm">F</div>';
+                          }
+                        }}
+                        onLoad={(e) => {
+                          const target = e.target as HTMLImageElement;
+                          const parent = target.parentElement;
+                          if (parent) {
+                            parent.style.backgroundColor = 'transparent';
+                          }
+                        }}
+                      />
+                    </div>
                     FAST Advisor
                   </SheetTitle>
                 </SheetHeader>
