@@ -370,7 +370,7 @@ export default function Chat() {
                 <Bot className="h-8 w-8 text-primary" />
               </div>
               <h2 className="text-2xl font-bold mb-2">How can I help you?</h2>
-              <p className="text-muted-foreground max-w-md">
+              <p className="text-gray-700 dark:text-gray-300 max-w-md">
                 Start a conversation by typing your question below. I'm here to help with campus information, course details, and more.
               </p>
             </div>
@@ -415,13 +415,13 @@ export default function Chat() {
         </div>
 
         <div className="flex-shrink-0 p-4 bg-background border-t border-border w-full z-10">
-          <div className="max-w-3xl mx-auto relative flex items-end gap-2 bg-muted/30 p-2 rounded-2xl border border-input focus-within:ring-1 focus-within:ring-primary/50 transition-all shadow-sm">
+          <div className="max-w-3xl mx-auto relative flex items-end gap-2 bg-muted/30 p-2 rounded-2xl border-2 border-input focus-within:ring-2 focus-within:ring-primary focus-within:border-primary transition-all shadow-sm">
             <Textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
               placeholder="Ask anything..."
-              className="min-h-[44px] max-h-[150px] w-full resize-none border-0 bg-transparent px-2 py-3 focus-visible:ring-0 shadow-none"
+              className="min-h-[44px] max-h-[150px] w-full resize-none border-0 bg-transparent px-2 py-3 focus-visible:ring-0 shadow-none text-gray-900 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400"
               disabled={isLoading}
             />
             <Button 
