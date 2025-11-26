@@ -1,206 +1,383 @@
+// src/pages/Chat.tsx
 import { useState, useRef, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Send, Mic, Languages, ThumbsUp, ThumbsDown, MessageSquare } from "lucide-react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import {
+  Send,
+  Mic,
+  ThumbsUp,
+  ThumbsDown,
+  Menu,
+  Bot,
+  User,
+  Loader2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { ChatSidebar } from "@/components/ChatSidebar";
+import { Message, ChatSession, DBRow } from "@/types";
 
-interface Message {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  timestamp: Date;
-  feedback?: "up" | "down";
+// --- CONFIGURATION ---
+const N8N_WEBHOOK_URL = "https://manal-mukhtar.app.n8n.cloud/webhook/campus-query"; 
+const HISTORY_API_URL = "https://manal-mukhtar.app.n8n.cloud/webhook/chat-history"; 
+const CHAT_EDIT_WEBHOOK_URL ="https://manal-mukhtar.app.n8n.cloud/webhook/session-manager";
+
+// Helper: UUID Generator
+function generateUUID() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
 }
+
+const SUGGESTIONS = [
+  "Best teacher for OOP?",
+  "Where is the CS Lab?",
+  "Cafeteria menu today",
+  "Exam schedule",
+];
 
 export default function Chat() {
   const [searchParams] = useSearchParams();
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState("");
-  const [language, setLanguage] = useState<"en" | "ur">("en");
-  const [isRecording, setIsRecording] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  // --- STATE ---
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [sessions, setSessions] = useState<ChatSession[]>([]);
+  const [input, setInput] = useState("");
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
+  const [userId, setUserId] = useState("");
+  
+  // Tracks the CURRENT conversation ID
+  const [sessionId, setSessionId] = useState<string>("");
+
+  // 1. Initialize User & Session
   useEffect(() => {
-    // Handle pre-filled query from URL
-    const query = searchParams.get("q");
-    if (query) {
-      setInput(query);
+    let storedUserId = localStorage.getItem("campus_agent_userid");
+    if (!storedUserId) {
+      storedUserId = "user-" + Math.random().toString(36).substr(2, 9);
+      localStorage.setItem("campus_agent_userid", storedUserId);
     }
-  }, [searchParams]);
+    setUserId(storedUserId);
+    setSessionId(generateUUID()); // Start with a fresh session ID
+  }, []);
 
+  // 2. Fetch & Group History
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    const fetchHistory = async () => {
+      if (!userId) return;
+      try {
+        const res = await fetch(`${HISTORY_API_URL}?userId=${userId}`);
+        const data = await res.json();
 
-  const handleSend = () => {
-    if (!input.trim()) return;
+        if (data.success && Array.isArray(data.history)) {
+          // --- LOGIC: Group flat DB rows into Sessions ---
+          const rawRows: DBRow[] = data.history;
+          const sessionMap: Record<string, ChatSession> = {};
 
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      role: "user",
-      content: input,
-      timestamp: new Date(),
+          // Process oldest to newest to build history correctly
+          rawRows.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+
+          rawRows.forEach(row => {
+            const sId = row.session_id || "unknown-session";
+            
+            // If session doesn't exist in map, create it
+            if (!sessionMap[sId]) {
+              sessionMap[sId] = {
+                sessionId: sId,
+                title: row.query, // First query becomes the title initially
+                lastActive: new Date(row.created_at),
+                messages: []
+              };
+            }
+
+            // If we have a stored title from DB (requires your history endpoint to return titles), update it.
+            // For now, we assume the history endpoint relies on query/response logs.
+            
+            // Add Query (User)
+            sessionMap[sId].messages.push({
+              id: `q-${row.id}`,
+              role: "user",
+              content: row.query,
+              timestamp: new Date(row.created_at)
+            });
+
+            // Add Response (Assistant)
+            sessionMap[sId].messages.push({
+              id: `a-${row.id}`,
+              role: "assistant",
+              content: row.response,
+              timestamp: new Date(new Date(row.created_at).getTime() + 1000) // slight offset
+            });
+
+            // Update timestamp
+            sessionMap[sId].lastActive = new Date(row.created_at);
+          });
+
+          // Convert map to array and sort by newest first
+          const sortedSessions = Object.values(sessionMap).sort(
+            (a, b) => b.lastActive.getTime() - a.lastActive.getTime()
+          );
+
+          setSessions(sortedSessions);
+        }
+      } catch (error) {
+        console.error("History Error:", error);
+      }
     };
 
-    setMessages((prev) => [...prev, userMessage]);
+    fetchHistory();
+  }, [userId]);
+
+  // Handle URL params
+  useEffect(() => {
+    const query = searchParams.get("q");
+    if (query) handleSend(query);
+  }, [searchParams]);
+
+  // Auto-scroll
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, isLoading]);
+
+  // --- ACTIONS ---
+
+  const handleNewChat = () => {
+    setSessionId(generateUUID());
+    setMessages([]);
     setInput("");
-
-    // Simulate AI response
-    setTimeout(() => {
-      const assistantMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        role: "assistant",
-        content: `I'm here to help you with "${input}". This is a demo response. In production, this would connect to the AI backend.`,
-        timestamp: new Date(),
-      };
-      setMessages((prev) => [...prev, assistantMessage]);
-    }, 1000);
+    if (window.innerWidth < 768) setIsSidebarOpen(false);
   };
 
-  const handleVoiceInput = () => {
-    setIsRecording(!isRecording);
-    // Voice input implementation would go here
+  const handleSelectSession = (session: ChatSession) => {
+    setSessionId(session.sessionId);
+    setMessages(session.messages);
+    if (window.innerWidth < 768) setIsSidebarOpen(false);
   };
 
-  const handleFeedback = (messageId: string, feedback: "up" | "down") => {
-    setMessages((prev) =>
-      prev.map((msg) =>
-        msg.id === messageId ? { ...msg, feedback } : msg
+  // --- NEW: Handle Rename Session ---
+  const handleRenameSession = async (targetSessionId: string, newTitle: string) => {
+    // 1. Optimistic UI Update
+    setSessions((prev) =>
+      prev.map((s) =>
+        s.sessionId === targetSessionId ? { ...s, title: newTitle } : s
       )
     );
+
+    // 2. API Call to n8n
+    try {
+      await fetch(CHAT_EDIT_WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "rename",
+          sessionId: targetSessionId,
+          newTitle: newTitle,
+        }),
+      });
+    } catch (error) {
+      console.error("Failed to rename session:", error);
+      // Optionally revert state here if needed
+    }
+  };
+
+  // --- NEW: Handle Delete Session ---
+  const handleDeleteSession = async (targetSessionId: string) => {
+    // 1. Optimistic UI Update
+    setSessions((prev) => prev.filter((s) => s.sessionId !== targetSessionId));
+
+    // If the deleted session was the active one, clear the screen
+    if (sessionId === targetSessionId) {
+        handleNewChat();
+    }
+
+    // 2. API Call to n8n
+    try {
+      await fetch(CHAT_EDIT_WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "delete",
+          sessionId: targetSessionId,
+        }),
+      });
+    } catch (error) {
+      console.error("Failed to delete session:", error);
+    }
+  };
+
+  const extractResponseText = (data: any): string => {
+    if (!data) return "";
+    if (typeof data === "string") return data;
+    if (Array.isArray(data)) return data.length > 0 ? extractResponseText(data[0]) : "";
+    if (typeof data === "object") {
+       const keys = ['response', 'output', 'text', 'message', 'content', 'answer'];
+       for (const key of keys) {
+         if (data[key] && typeof data[key] === 'string') return data[key];
+       }
+    }
+    return JSON.stringify(data);
+  };
+
+  const handleSend = async (textOverride?: string) => {
+    const textToSend = textOverride || input;
+    if (!textToSend.trim()) return;
+
+    const tempId = Date.now().toString();
+
+    // 1. Optimistic Update
+    const userMsg: Message = { id: `${tempId}-q`, role: "user", content: textToSend, timestamp: new Date() };
+    setMessages(prev => [...prev, userMsg]);
+    setInput("");
+    setIsLoading(true);
+
+    try {
+      const res = await fetch(N8N_WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: textToSend, userId, sessionId }),
+      });
+
+      if (!res.ok) throw new Error("Network response was not ok");
+      
+      const rawData = await res.json();
+      const responseText = extractResponseText(rawData);
+
+      const botMsg: Message = { id: `${tempId}-a`, role: "assistant", content: responseText, timestamp: new Date() };
+      setMessages(prev => [...prev, botMsg]);
+
+      // 2. Update Sidebar Live
+      setSessions(prev => {
+        const existingIndex = prev.findIndex(s => s.sessionId === sessionId);
+        if (existingIndex > -1) {
+          // Update existing session
+          const updatedSessions = [...prev];
+          updatedSessions[existingIndex] = {
+            ...updatedSessions[existingIndex],
+            lastActive: new Date(),
+            messages: [...updatedSessions[existingIndex].messages, userMsg, botMsg]
+          };
+          // Move to top
+          return [updatedSessions[existingIndex], ...updatedSessions.filter((_, i) => i !== existingIndex)];
+        } else {
+          // Create new session entry
+          const newSession: ChatSession = {
+            sessionId: sessionId,
+            title: textToSend, // Use first message as title
+            lastActive: new Date(),
+            messages: [userMsg, botMsg]
+          };
+          return [newSession, ...prev];
+        }
+      });
+
+    } catch (e) {
+      console.error(e);
+      setMessages(prev => [...prev, { id: "err", role: "assistant", content: "Error connecting to server.", timestamp: new Date() }]);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
-    <div className="h-screen flex flex-col">
-      {/* Header */}
-      <header className="border-b border-border bg-card px-6 py-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold">Chat Assistant</h1>
-            <p className="text-sm text-muted-foreground">Ask me anything about FAST NU Lahore</p>
-          </div>
-          <Select value={language} onValueChange={(val: "en" | "ur") => setLanguage(val)}>
-            <SelectTrigger className="w-32">
-              <Languages className="h-4 w-4 mr-2" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="en">English</SelectItem>
-              <SelectItem value="ur">اردو</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </header>
+    <div className="flex h-[calc(100vh-3.5rem)] overflow-hidden bg-background">
+      <ChatSidebar 
+        isOpen={isSidebarOpen}
+        sessions={sessions}
+        activeSessionId={sessionId}
+        onSelectSession={handleSelectSession}
+        onNewChat={handleNewChat}
+        onCloseMobile={() => setIsSidebarOpen(false)}
+        // --- PASS THE NEW HANDLERS ---
+        onRenameSession={handleRenameSession}
+        onDeleteSession={handleDeleteSession}
+      />
 
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-4">
-        {messages.length === 0 ? (
-          <div className="flex items-center justify-center h-full">
-            <div className="text-center max-w-md">
-              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-primary to-secondary mx-auto mb-4 flex items-center justify-center">
-                <MessageSquare className="h-10 w-10 text-white" />
-              </div>
-              <h2 className="text-2xl font-bold mb-2">Start a Conversation</h2>
-              <p className="text-muted-foreground">
-                Ask me about courses, teachers, campus locations, dining options, or emergency services.
-              </p>
-            </div>
+      <main className="flex-1 flex flex-col min-w-0 bg-background relative w-full h-full">
+        <header className="h-14 flex-shrink-0 border-b border-border flex items-center justify-between px-4 bg-background/95 backdrop-blur z-10">
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="md:hidden">
+              <Menu className="h-5 w-5" />
+            </Button>
+            <span className="font-semibold text-sm">FAST Campus Advisor</span>
           </div>
-        ) : (
-          messages.map((message) => (
-            <div
-              key={message.id}
-              className={cn(
-                "flex gap-3",
-                message.role === "user" ? "justify-end" : "justify-start"
-              )}
-            >
-              <Card
-                className={cn(
-                  "max-w-[80%] p-4",
-                  message.role === "user"
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-card"
-                )}
-              >
-                <p className="whitespace-pre-wrap">{message.content}</p>
-                <div className="flex items-center justify-between mt-2 text-xs opacity-70">
-                  <span>{message.timestamp.toLocaleTimeString()}</span>
-                  {message.role === "assistant" && (
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => handleFeedback(message.id, "up")}
-                        className={cn(
-                          "hover:opacity-80 transition-opacity",
-                          message.feedback === "up" && "text-green-500"
-                        )}
-                      >
-                        <ThumbsUp className="h-3 w-3" />
-                      </button>
-                      <button
-                        onClick={() => handleFeedback(message.id, "down")}
-                        className={cn(
-                          "hover:opacity-80 transition-opacity",
-                          message.feedback === "down" && "text-red-500"
-                        )}
-                      >
-                        <ThumbsDown className="h-3 w-3" />
-                      </button>
+        </header>
+
+        <div className="flex-1 overflow-y-auto p-4 md:p-6 scroll-smooth">
+          {messages.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center text-center p-8 animate-in fade-in zoom-in-95 duration-300">
+               <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-6">
+                <Bot className="h-8 w-8 text-primary" />
+              </div>
+              <h2 className="text-2xl font-bold mb-2">How can I help you?</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full max-w-2xl mt-8">
+                {SUGGESTIONS.map((s) => (
+                  <button key={s} onClick={() => handleSend(s)} className="p-4 text-sm text-left border rounded-xl hover:bg-muted/50 transition-all bg-card shadow-sm">
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-6 max-w-3xl mx-auto pb-4">
+              {messages.map((msg) => (
+                <div key={msg.id} className={cn("flex gap-4 w-full animate-in slide-in-from-bottom-2 duration-300", msg.role === "user" ? "justify-end" : "justify-start")}>
+                  {msg.role === "assistant" && (
+                    <div className="w-8 h-8 rounded-full bg-primary/10 flex-shrink-0 flex items-center justify-center mt-1 border border-primary/20">
+                      <Bot className="h-5 w-5 text-primary" />
+                    </div>
+                  )}
+                  <div className={cn("flex flex-col max-w-[85%] md:max-w-[75%]", msg.role === "user" ? "items-end" : "items-start")}>
+                    <Card className={cn("p-4 shadow-sm border-0", msg.role === "user" ? "bg-primary text-primary-foreground rounded-2xl rounded-tr-sm" : "bg-muted/50 rounded-2xl rounded-tl-sm")}>
+                      <div className="text-sm md:text-base leading-relaxed break-words font-normal">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
+                      </div>
+                    </Card>
+                    <span className="text-[10px] text-muted-foreground/60 mt-1 px-1">
+                      {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+                   {msg.role === "user" && (
+                    <div className="w-8 h-8 rounded-full bg-muted flex-shrink-0 flex items-center justify-center mt-1 border">
+                      <User className="h-5 w-5 text-muted-foreground" />
                     </div>
                   )}
                 </div>
-              </Card>
+              ))}
+              {isLoading && (
+                 <div className="flex gap-4 w-full justify-start animate-pulse">
+                   <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center mt-1"><Bot className="h-5 w-5 text-primary" /></div>
+                   <div className="flex items-center mt-2 p-3 bg-muted/30 rounded-2xl rounded-tl-sm">
+                       <Loader2 className="h-4 w-4 animate-spin text-muted-foreground mr-2" />
+                       <span className="text-sm text-muted-foreground">Thinking...</span>
+                   </div>
+                 </div>
+              )}
+              <div ref={messagesEndRef} />
             </div>
-          ))
-        )}
-        <div ref={messagesEndRef} />
-      </div>
-
-      {/* Input */}
-      <div className="border-t border-border bg-card p-4">
-        <div className="flex gap-2 max-w-4xl mx-auto">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={handleVoiceInput}
-            className={cn(
-              "flex-shrink-0",
-              isRecording && "bg-destructive text-destructive-foreground"
-            )}
-          >
-            <Mic className="h-5 w-5" />
-          </Button>
-          <Textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                handleSend();
-              }
-            }}
-            placeholder={language === "en" ? "Type your message..." : "اپنا پیغام لکھیں..."}
-            className="min-h-[60px] resize-none"
-          />
-          <Button
-            onClick={handleSend}
-            disabled={!input.trim()}
-            size="icon"
-            className="flex-shrink-0"
-          >
-            <Send className="h-5 w-5" />
-          </Button>
+          )}
         </div>
-      </div>
+
+        <div className="flex-shrink-0 p-4 bg-background border-t border-border w-full z-10">
+          <div className="max-w-3xl mx-auto relative flex items-end gap-2 bg-muted/30 p-2 rounded-2xl border border-input focus-within:ring-1 focus-within:ring-primary/50 transition-all shadow-sm">
+            <Textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
+              placeholder="Ask anything..."
+              className="min-h-[44px] max-h-[150px] w-full resize-none border-0 bg-transparent px-2 py-3 focus-visible:ring-0 shadow-none"
+              disabled={isLoading}
+            />
+            <Button onClick={() => handleSend()} disabled={!input.trim() || isLoading} size="icon" className="h-10 w-10 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm transition-all">
+              {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            </Button>
+          </div>
+        </div>
+      </main>
     </div>
   );
 }
