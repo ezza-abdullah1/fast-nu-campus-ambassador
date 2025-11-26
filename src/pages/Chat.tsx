@@ -214,7 +214,25 @@ export default function Chat() {
         }
       }
 
-      const utterance = new SpeechSynthesisUtterance(text);
+      // Clean the text for better speech synthesis
+      const cleanText = text
+        // Remove markdown formatting
+        .replace(/\*\*(.*?)\*\*/g, '$1')  // Bold **text**
+        .replace(/\*(.*?)\*/g, '$1')      // Italic *text*
+        .replace(/`(.*?)`/g, '$1')        // Inline code `text`
+        .replace(/```[\s\S]*?```/g, '')   // Code blocks
+        .replace(/#{1,6}\s/g, '')         // Headers
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') // Links [text](url)
+        .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1') // Images ![alt](url)
+        .replace(/^\s*[-*+]\s/gm, '')     // List items
+        .replace(/^\s*\d+\.\s/gm, '')     // Numbered lists
+        .replace(/^\s*>\s/gm, '')         // Blockquotes
+        .replace(/\n{2,}/g, '. ')         // Multiple newlines to periods
+        .replace(/\n/g, '. ')             // Single newlines to periods
+        .replace(/\s+/g, ' ')             // Multiple spaces to single
+        .trim();
+
+      const utterance = new SpeechSynthesisUtterance(cleanText);
       utterance.rate = 0.9;
       utterance.pitch = 1;
       utterance.volume = 0.8;
