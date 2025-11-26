@@ -1,4 +1,4 @@
-// src/pages/Chat.tsx (or wherever your main file is)
+// src/pages/Chat.tsx
 import { useState, useRef, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
@@ -17,12 +17,13 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { ChatSidebar } from "@/components/ChatSideBar"; // Import component
-import { Message, ChatSession, DBRow } from "@/types"; // Import types
+import { ChatSidebar } from "@/components/ChatSideBar";
+import { Message, ChatSession, DBRow } from "@/types";
 
 // --- CONFIGURATION ---
 const N8N_WEBHOOK_URL = "https://manal-mukhtar.app.n8n.cloud/webhook/campus-query"; 
 const HISTORY_API_URL = "https://manal-mukhtar.app.n8n.cloud/webhook/chat-history"; 
+const CHAT_EDIT_WEBHOOK_URL ="https://manal-mukhtar.app.n8n.cloud/webhook/session-manager";
 
 // Helper: UUID Generator
 function generateUUID() {
@@ -88,12 +89,15 @@ export default function Chat() {
             if (!sessionMap[sId]) {
               sessionMap[sId] = {
                 sessionId: sId,
-                title: row.query, // First query becomes the title
+                title: row.query, // First query becomes the title initially
                 lastActive: new Date(row.created_at),
                 messages: []
               };
             }
 
+            // If we have a stored title from DB (requires your history endpoint to return titles), update it.
+            // For now, we assume the history endpoint relies on query/response logs.
+            
             // Add Query (User)
             sessionMap[sId].messages.push({
               id: `q-${row.id}`,
@@ -153,6 +157,57 @@ export default function Chat() {
     setSessionId(session.sessionId);
     setMessages(session.messages);
     if (window.innerWidth < 768) setIsSidebarOpen(false);
+  };
+
+  // --- NEW: Handle Rename Session ---
+  const handleRenameSession = async (targetSessionId: string, newTitle: string) => {
+    // 1. Optimistic UI Update
+    setSessions((prev) =>
+      prev.map((s) =>
+        s.sessionId === targetSessionId ? { ...s, title: newTitle } : s
+      )
+    );
+
+    // 2. API Call to n8n
+    try {
+      await fetch(CHAT_EDIT_WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "rename",
+          sessionId: targetSessionId,
+          newTitle: newTitle,
+        }),
+      });
+    } catch (error) {
+      console.error("Failed to rename session:", error);
+      // Optionally revert state here if needed
+    }
+  };
+
+  // --- NEW: Handle Delete Session ---
+  const handleDeleteSession = async (targetSessionId: string) => {
+    // 1. Optimistic UI Update
+    setSessions((prev) => prev.filter((s) => s.sessionId !== targetSessionId));
+
+    // If the deleted session was the active one, clear the screen
+    if (sessionId === targetSessionId) {
+        handleNewChat();
+    }
+
+    // 2. API Call to n8n
+    try {
+      await fetch(CHAT_EDIT_WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "delete",
+          sessionId: targetSessionId,
+        }),
+      });
+    } catch (error) {
+      console.error("Failed to delete session:", error);
+    }
   };
 
   const extractResponseText = (data: any): string => {
@@ -237,6 +292,9 @@ export default function Chat() {
         onSelectSession={handleSelectSession}
         onNewChat={handleNewChat}
         onCloseMobile={() => setIsSidebarOpen(false)}
+        // --- PASS THE NEW HANDLERS ---
+        onRenameSession={handleRenameSession}
+        onDeleteSession={handleDeleteSession}
       />
 
       <main className="flex-1 flex flex-col min-w-0 bg-background relative w-full h-full">
