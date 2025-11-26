@@ -1,42 +1,35 @@
+// src/pages/Chat.tsx (or wherever your main file is)
 import { useState, useRef, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import ReactMarkdown from "react-markdown"; // <--- ADDED
-import remarkGfm from "remark-gfm";         // <--- ADDED
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import {
   Send,
   Mic,
   ThumbsUp,
   ThumbsDown,
-  MessageSquare,
   Menu,
-  Plus,
   Bot,
   User,
-  Trash2,
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { ChatSidebar } from "@/components/ChatSideBar"; // Import component
+import { Message, ChatSession, DBRow } from "@/types"; // Import types
 
 // --- CONFIGURATION ---
 const N8N_WEBHOOK_URL = "https://manal-mukhtar.app.n8n.cloud/webhook/campus-query"; 
-const HISTORY_API_URL = "https://manal-mukhtar.app.n8n.cloud/webhook-test/chat-history"; 
+const HISTORY_API_URL = "https://manal-mukhtar.app.n8n.cloud/webhook/chat-history"; 
 
-interface Message {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  timestamp: Date;
-  feedback?: "up" | "down";
-}
-
-interface ChatSession {
-  id: string;
-  query: string;
-  response: string;
-  timestamp: Date;
+// Helper: UUID Generator
+function generateUUID() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
 }
 
 const SUGGESTIONS = [
@@ -50,60 +43,96 @@ export default function Chat() {
   const [searchParams] = useSearchParams();
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // State
+  // --- STATE ---
   const [messages, setMessages] = useState<Message[]>([]);
-  const [historySessions, setHistorySessions] = useState<ChatSession[]>([]);
-  
+  const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [input, setInput] = useState("");
-  const [isRecording, setIsRecording] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [userId, setUserId] = useState("");
+  
+  // Tracks the CURRENT conversation ID
+  const [sessionId, setSessionId] = useState<string>("");
 
-  // 1. Initialize User ID
+  // 1. Initialize User & Session
   useEffect(() => {
-    let storedId = localStorage.getItem("campus_agent_userid");
-    if (!storedId) {
-      storedId = "user-" + Math.random().toString(36).substr(2, 9);
-      localStorage.setItem("campus_agent_userid", storedId);
+    let storedUserId = localStorage.getItem("campus_agent_userid");
+    if (!storedUserId) {
+      storedUserId = "user-" + Math.random().toString(36).substr(2, 9);
+      localStorage.setItem("campus_agent_userid", storedUserId);
     }
-    setUserId(storedId);
+    setUserId(storedUserId);
+    setSessionId(generateUUID()); // Start with a fresh session ID
   }, []);
 
-  // 2. Fetch History
+  // 2. Fetch & Group History
   useEffect(() => {
     const fetchHistory = async () => {
-      if (!userId) return; 
+      if (!userId) return;
       try {
-        const response = await fetch(`${HISTORY_API_URL}?userId=${userId}`);
-        const data = await response.json();
+        const res = await fetch(`${HISTORY_API_URL}?userId=${userId}`);
+        const data = await res.json();
 
         if (data.success && Array.isArray(data.history)) {
-          // Map DB rows to ChatSession. Expecting: id, query, response, created_at
-          const historyData: ChatSession[] = data.history.map((row: any) => ({
-            id: row.id.toString(),
-            query: row.query,
-            response: row.response,
-            timestamp: new Date(row.created_at || row.timestamp), // Handle both naming conventions
-          }));
-          
-          // Sort by newest first
-          setHistorySessions(historyData.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime()));
+          // --- LOGIC: Group flat DB rows into Sessions ---
+          const rawRows: DBRow[] = data.history;
+          const sessionMap: Record<string, ChatSession> = {};
+
+          // Process oldest to newest to build history correctly
+          rawRows.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+
+          rawRows.forEach(row => {
+            const sId = row.session_id || "unknown-session";
+            
+            // If session doesn't exist in map, create it
+            if (!sessionMap[sId]) {
+              sessionMap[sId] = {
+                sessionId: sId,
+                title: row.query, // First query becomes the title
+                lastActive: new Date(row.created_at),
+                messages: []
+              };
+            }
+
+            // Add Query (User)
+            sessionMap[sId].messages.push({
+              id: `q-${row.id}`,
+              role: "user",
+              content: row.query,
+              timestamp: new Date(row.created_at)
+            });
+
+            // Add Response (Assistant)
+            sessionMap[sId].messages.push({
+              id: `a-${row.id}`,
+              role: "assistant",
+              content: row.response,
+              timestamp: new Date(new Date(row.created_at).getTime() + 1000) // slight offset
+            });
+
+            // Update timestamp
+            sessionMap[sId].lastActive = new Date(row.created_at);
+          });
+
+          // Convert map to array and sort by newest first
+          const sortedSessions = Object.values(sessionMap).sort(
+            (a, b) => b.lastActive.getTime() - a.lastActive.getTime()
+          );
+
+          setSessions(sortedSessions);
         }
       } catch (error) {
-        console.error("Failed to load history:", error);
+        console.error("History Error:", error);
       }
     };
+
     fetchHistory();
   }, [userId]);
 
   // Handle URL params
   useEffect(() => {
     const query = searchParams.get("q");
-    if (query) {
-      handleSend(query);
-    }
+    if (query) handleSend(query);
   }, [searchParams]);
 
   // Auto-scroll
@@ -111,302 +140,150 @@ export default function Chat() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isLoading]);
 
-  const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
-
   // --- ACTIONS ---
 
-  const startNewChat = () => {
-    setActiveSessionId(null);
-    setMessages([]); // Clear messages to show welcome screen
+  const handleNewChat = () => {
+    setSessionId(generateUUID());
+    setMessages([]);
     setInput("");
     if (window.innerWidth < 768) setIsSidebarOpen(false);
   };
 
-  const handleSidebarClick = (session: ChatSession) => {
-    setActiveSessionId(session.id);
-    setMessages([
-      {
-        id: session.id + "-q",
-        role: "user",
-        content: session.query,
-        timestamp: session.timestamp,
-      },
-      {
-        id: session.id + "-a",
-        role: "assistant",
-        content: session.response,
-        timestamp: new Date(session.timestamp.getTime() + 1000),
-      }
-    ]);
+  const handleSelectSession = (session: ChatSession) => {
+    setSessionId(session.sessionId);
+    setMessages(session.messages);
     if (window.innerWidth < 768) setIsSidebarOpen(false);
   };
 
-  const handleVoiceInput = () => setIsRecording(!isRecording);
-
-  // --- HELPER: Group History by Date ---
-  const getGroupedSessions = () => {
-    const groups: { label: string; sessions: ChatSession[] }[] = [
-      { label: "Today", sessions: [] },
-      { label: "Yesterday", sessions: [] },
-      { label: "Previous 7 Days", sessions: [] },
-      { label: "Older", sessions: [] },
-    ];
-
-    const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const yesterdayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime();
-    const lastWeekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7).getTime();
-
-    historySessions.forEach((session) => {
-      const sessionTime = session.timestamp.getTime();
-
-      if (sessionTime >= todayStart) {
-        groups[0].sessions.push(session);
-      } else if (sessionTime >= yesterdayStart) {
-        groups[1].sessions.push(session);
-      } else if (sessionTime >= lastWeekStart) {
-        groups[2].sessions.push(session);
-      } else {
-        groups[3].sessions.push(session);
-      }
-    });
-
-    // Filter out empty groups
-    return groups.filter(g => g.sessions.length > 0);
-  };
-
-  // --- RESPONSE EXTRACTOR ---
   const extractResponseText = (data: any): string => {
     if (!data) return "";
     if (typeof data === "string") return data;
     if (Array.isArray(data)) return data.length > 0 ? extractResponseText(data[0]) : "";
     if (typeof data === "object") {
-      const keys = ['response', 'output', 'text', 'message', 'content', 'answer'];
-      for (const key of keys) {
-        if (data[key] && typeof data[key] === 'string') return data[key];
-      }
-      if (data.json) return extractResponseText(data.json);
-      if (data.data) return extractResponseText(data.data);
+       const keys = ['response', 'output', 'text', 'message', 'content', 'answer'];
+       for (const key of keys) {
+         if (data[key] && typeof data[key] === 'string') return data[key];
+       }
     }
-    return "";
+    return JSON.stringify(data);
   };
 
-  // --- SEND LOGIC ---
   const handleSend = async (textOverride?: string) => {
     const textToSend = textOverride || input;
     if (!textToSend.trim()) return;
 
-    // Generate a temp ID or use DB logic later
-    const tempId = Date.now().toString(); 
+    const tempId = Date.now().toString();
 
-    // 1. Immediate User Message
-    const userMessage: Message = {
-      id: tempId + "-q",
-      role: "user",
-      content: textToSend,
-      timestamp: new Date(),
-    };
-
-    setMessages((prev) => [...prev, userMessage]);
+    // 1. Optimistic Update
+    const userMsg: Message = { id: `${tempId}-q`, role: "user", content: textToSend, timestamp: new Date() };
+    setMessages(prev => [...prev, userMsg]);
     setInput("");
-    setIsLoading(true); 
-    setActiveSessionId(tempId); // Set this as active so it highlights in sidebar
+    setIsLoading(true);
 
     try {
-      const response = await fetch(N8N_WEBHOOK_URL, {
+      const res = await fetch(N8N_WEBHOOK_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: textToSend, userId: userId }),
+        body: JSON.stringify({ query: textToSend, userId, sessionId }),
       });
 
-      if (!response.ok) throw new Error(`Server Error: ${response.statusText}`);
+      if (!res.ok) throw new Error("Network response was not ok");
+      
+      const rawData = await res.json();
+      const responseText = extractResponseText(rawData);
 
-      const rawData = await response.json();
-      let responseContent = extractResponseText(rawData);
+      const botMsg: Message = { id: `${tempId}-a`, role: "assistant", content: responseText, timestamp: new Date() };
+      setMessages(prev => [...prev, botMsg]);
 
-      if (!responseContent && rawData) {
-        responseContent = typeof rawData === 'string' ? rawData : JSON.stringify(rawData, null, 2);
-      }
+      // 2. Update Sidebar Live
+      setSessions(prev => {
+        const existingIndex = prev.findIndex(s => s.sessionId === sessionId);
+        if (existingIndex > -1) {
+          // Update existing session
+          const updatedSessions = [...prev];
+          updatedSessions[existingIndex] = {
+            ...updatedSessions[existingIndex],
+            lastActive: new Date(),
+            messages: [...updatedSessions[existingIndex].messages, userMsg, botMsg]
+          };
+          // Move to top
+          return [updatedSessions[existingIndex], ...updatedSessions.filter((_, i) => i !== existingIndex)];
+        } else {
+          // Create new session entry
+          const newSession: ChatSession = {
+            sessionId: sessionId,
+            title: textToSend, // Use first message as title
+            lastActive: new Date(),
+            messages: [userMsg, botMsg]
+          };
+          return [newSession, ...prev];
+        }
+      });
 
-      // 2. Assistant Response
-      const assistantMessage: Message = {
-        id: tempId + "-a",
-        role: "assistant",
-        content: responseContent || "Empty response received.", 
-        timestamp: new Date(),
-      };
-
-      setMessages((prev) => [...prev, assistantMessage]);
-
-      // 3. Update Sidebar History
-      // We add this session to the top of the list so it appears under "Today"
-      const newSession: ChatSession = {
-        id: tempId,
-        query: textToSend,
-        response: responseContent,
-        timestamp: new Date()
-      };
-      setHistorySessions(prev => [newSession, ...prev]);
-
-    } catch (error) {
-      console.error("Chat Error:", error);
-      const errorMessage: Message = {
-        id: Date.now().toString(),
-        role: "assistant",
-        content: "Sorry, connection failed. Please try again.",
-        timestamp: new Date(),
-      };
-      setMessages((prev) => [...prev, errorMessage]);
+    } catch (e) {
+      console.error(e);
+      setMessages(prev => [...prev, { id: "err", role: "assistant", content: "Error connecting to server.", timestamp: new Date() }]);
     } finally {
-      setIsLoading(false); 
+      setIsLoading(false);
     }
-  };
-
-  const handleFeedback = (messageId: string, feedback: "up" | "down") => {
-    setMessages((prev) =>
-      prev.map((msg) => (msg.id === messageId ? { ...msg, feedback } : msg))
-    );
   };
 
   return (
     <div className="flex h-[calc(100vh-3.5rem)] overflow-hidden bg-background">
-      {/* Sidebar */}
-      <aside
-        className={cn(
-          "bg-muted/30 border-r border-border transition-all duration-300 flex flex-col fixed md:relative z-20 h-full",
-          isSidebarOpen ? "w-72 translate-x-0" : "w-0 -translate-x-full md:w-0 opacity-0 md:opacity-100 overflow-hidden"
-        )}
-      >
-        <div className="p-4 border-b border-border">
-          <Button onClick={startNewChat} className="w-full justify-start gap-2 bg-primary text-primary-foreground hover:bg-primary/90" variant="default">
-            <Plus className="h-4 w-4" /> New Chat
-          </Button>
-        </div>
+      <ChatSidebar 
+        isOpen={isSidebarOpen}
+        sessions={sessions}
+        activeSessionId={sessionId}
+        onSelectSession={handleSelectSession}
+        onNewChat={handleNewChat}
+        onCloseMobile={() => setIsSidebarOpen(false)}
+      />
 
-        <div className="flex-1 overflow-y-auto p-3">
-          {historySessions.length === 0 ? (
-             <div className="text-xs text-muted-foreground px-2 text-center py-4">No recent history</div>
-          ) : (
-            <div className="space-y-6">
-              {getGroupedSessions().map((group) => (
-                <div key={group.label}>
-                  <h3 className="text-xs font-semibold text-muted-foreground px-3 mb-2 uppercase tracking-wider">
-                    {group.label}
-                  </h3>
-                  <div className="space-y-1">
-                    {group.sessions.map((session) => (
-                      <button
-                        key={session.id}
-                        onClick={() => handleSidebarClick(session)}
-                        className={cn(
-                          "w-full text-left px-3 py-2.5 rounded-md text-sm flex items-center gap-3 transition-colors group",
-                          activeSessionId === session.id 
-                            ? "bg-accent text-accent-foreground font-medium shadow-sm" 
-                            : "hover:bg-muted text-muted-foreground hover:text-foreground"
-                        )}
-                      >
-                        <MessageSquare className={cn("h-4 w-4 flex-shrink-0", activeSessionId === session.id ? "text-primary" : "opacity-50 group-hover:opacity-100")} />
-                        <span className="truncate block flex-1">
-                          {session.query}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </aside>
-
-      {/* Main Chat Area */}
       <main className="flex-1 flex flex-col min-w-0 bg-background relative w-full h-full">
         <header className="h-14 flex-shrink-0 border-b border-border flex items-center justify-between px-4 bg-background/95 backdrop-blur z-10">
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={toggleSidebar} className="md:hidden">
+            <Button variant="ghost" size="icon" onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="md:hidden">
               <Menu className="h-5 w-5" />
             </Button>
             <span className="font-semibold text-sm">FAST Campus Advisor</span>
           </div>
-          {messages.length > 0 && (
-            <Button variant="ghost" size="icon" onClick={startNewChat} title="Clear Chat">
-              <Trash2 className="h-4 w-4 text-muted-foreground hover:text-destructive" />
-            </Button>
-          )}
         </header>
 
         <div className="flex-1 overflow-y-auto p-4 md:p-6 scroll-smooth">
           {messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center p-8 animate-in fade-in zoom-in-95 duration-300">
-              <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-6">
+               <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-6">
                 <Bot className="h-8 w-8 text-primary" />
               </div>
               <h2 className="text-2xl font-bold mb-2">How can I help you?</h2>
-              <p className="text-muted-foreground max-w-md mb-8">
-                Ask about teachers, locations, schedules, or campus facilities.
-              </p>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full max-w-2xl">
-                {SUGGESTIONS.map((suggestion) => (
-                  <button
-                    key={suggestion}
-                    onClick={() => handleSend(suggestion)}
-                    className="p-4 text-sm text-left border rounded-xl hover:bg-muted/50 hover:border-primary/50 transition-all flex justify-between group bg-card shadow-sm hover:shadow-md"
-                  >
-                    {suggestion}
-                    <Send className="h-3 w-3 opacity-0 group-hover:opacity-100 text-primary transition-opacity" />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full max-w-2xl mt-8">
+                {SUGGESTIONS.map((s) => (
+                  <button key={s} onClick={() => handleSend(s)} className="p-4 text-sm text-left border rounded-xl hover:bg-muted/50 transition-all bg-card shadow-sm">
+                    {s}
                   </button>
                 ))}
               </div>
             </div>
           ) : (
             <div className="space-y-6 max-w-3xl mx-auto pb-4">
-              {messages.map((message) => (
-                <div key={message.id} className={cn("flex gap-4 w-full animate-in slide-in-from-bottom-2 duration-300", message.role === "user" ? "justify-end" : "justify-start")}>
-                  {message.role === "assistant" && (
+              {messages.map((msg) => (
+                <div key={msg.id} className={cn("flex gap-4 w-full animate-in slide-in-from-bottom-2 duration-300", msg.role === "user" ? "justify-end" : "justify-start")}>
+                  {msg.role === "assistant" && (
                     <div className="w-8 h-8 rounded-full bg-primary/10 flex-shrink-0 flex items-center justify-center mt-1 border border-primary/20">
                       <Bot className="h-5 w-5 text-primary" />
                     </div>
                   )}
-                  <div className={cn("flex flex-col max-w-[85%] md:max-w-[75%]", message.role === "user" ? "items-end" : "items-start")}>
-                    <Card className={cn("p-4 shadow-sm border-0", message.role === "user" ? "bg-primary text-primary-foreground rounded-2xl rounded-tr-sm" : "bg-muted/50 rounded-2xl rounded-tl-sm")}>
-                      
-                      {/* --- MARKDOWN RENDERING START --- */}
+                  <div className={cn("flex flex-col max-w-[85%] md:max-w-[75%]", msg.role === "user" ? "items-end" : "items-start")}>
+                    <Card className={cn("p-4 shadow-sm border-0", msg.role === "user" ? "bg-primary text-primary-foreground rounded-2xl rounded-tr-sm" : "bg-muted/50 rounded-2xl rounded-tl-sm")}>
                       <div className="text-sm md:text-base leading-relaxed break-words font-normal">
-                        <ReactMarkdown 
-                          remarkPlugins={[remarkGfm]}
-                          components={{
-                            p: ({node, ...props}) => <p className="mb-2 last:mb-0" {...props} />,
-                            ul: ({node, ...props}) => <ul className="list-disc pl-5 mb-2 space-y-1" {...props} />,
-                            ol: ({node, ...props}) => <ol className="list-decimal pl-5 mb-2 space-y-1" {...props} />,
-                            li: ({node, ...props}) => <li className="pl-1" {...props} />,
-                            strong: ({node, ...props}) => <span className="font-bold" {...props} />,
-                            a: ({node, ...props}) => <a className="text-blue-500 hover:underline underline-offset-4" target="_blank" rel="noopener noreferrer" {...props} />,
-                            blockquote: ({node, ...props}) => <blockquote className="border-l-4 border-primary/50 pl-4 italic my-2" {...props} />,
-                          }}
-                        >
-                          {message.content}
-                        </ReactMarkdown>
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
                       </div>
-                      {/* --- MARKDOWN RENDERING END --- */}
-
                     </Card>
-                    <div className="flex items-center gap-2 mt-1 px-1">
-                        <span className="text-[10px] text-muted-foreground/60">
-                          {message.timestamp.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}
-                        </span>
-                        {message.role === "assistant" && (
-                          <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <button onClick={() => handleFeedback(message.id, "up")} className={cn("p-1 hover:text-green-600 transition-colors", message.feedback === "up" && "text-green-600")}>
-                              <ThumbsUp className="h-3 w-3" />
-                            </button>
-                            <button onClick={() => handleFeedback(message.id, "down")} className={cn("p-1 hover:text-red-600 transition-colors", message.feedback === "down" && "text-red-600")}>
-                              <ThumbsDown className="h-3 w-3" />
-                            </button>
-                          </div>
-                        )}
-                    </div>
+                    <span className="text-[10px] text-muted-foreground/60 mt-1 px-1">
+                      {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
                   </div>
-                  {message.role === "user" && (
+                   {msg.role === "user" && (
                     <div className="w-8 h-8 rounded-full bg-muted flex-shrink-0 flex items-center justify-center mt-1 border">
                       <User className="h-5 w-5 text-muted-foreground" />
                     </div>
@@ -429,14 +306,11 @@ export default function Chat() {
 
         <div className="flex-shrink-0 p-4 bg-background border-t border-border w-full z-10">
           <div className="max-w-3xl mx-auto relative flex items-end gap-2 bg-muted/30 p-2 rounded-2xl border border-input focus-within:ring-1 focus-within:ring-primary/50 transition-all shadow-sm">
-            <Button variant="ghost" size="icon" onClick={handleVoiceInput} className={cn("h-10 w-10 rounded-xl", isRecording && "text-red-500 bg-red-50 animate-pulse")}>
-              <Mic className="h-5 w-5" />
-            </Button>
             <Textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
-              placeholder="Ask anything about FAST NU..."
+              placeholder="Ask anything..."
               className="min-h-[44px] max-h-[150px] w-full resize-none border-0 bg-transparent px-2 py-3 focus-visible:ring-0 shadow-none"
               disabled={isLoading}
             />
