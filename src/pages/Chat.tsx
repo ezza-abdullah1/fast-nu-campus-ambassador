@@ -13,6 +13,7 @@ import {
   Bot,
   User,
   Loader2,
+  Volume2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -49,6 +50,7 @@ export default function Chat() {
   const [userId, setUserId] = useState("");
   const [isListening, setIsListening] = useState(false);
   const [recognition, setRecognition] = useState<any>(null);
+  const [isSpeaking, setIsSpeaking] = useState<string | null>(null);
   
   // Tracks the CURRENT conversation ID
   const [sessionId, setSessionId] = useState<string>("");
@@ -197,6 +199,46 @@ export default function Chat() {
       stopListening();
     } else {
       startListening();
+    }
+  };
+
+  // Text-to-Speech Functionality
+  const speakMessage = (messageId: string, text: string) => {
+    if ('speechSynthesis' in window) {
+      // Stop any currently speaking message
+      if (isSpeaking) {
+        window.speechSynthesis.cancel();
+        setIsSpeaking(null);
+        if (isSpeaking === messageId) {
+          return; // Toggle off if same message
+        }
+      }
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 0.9;
+      utterance.pitch = 1;
+      utterance.volume = 0.8;
+      
+      utterance.onstart = () => {
+        setIsSpeaking(messageId);
+      };
+      
+      utterance.onend = () => {
+        setIsSpeaking(null);
+      };
+      
+      utterance.onerror = () => {
+        setIsSpeaking(null);
+      };
+
+      window.speechSynthesis.speak(utterance);
+    }
+  };
+
+  const stopSpeaking = () => {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(null);
     }
   };
 
@@ -389,9 +431,20 @@ export default function Chat() {
                         <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
                       </div>
                     </Card>
-                    <span className="text-[10px] text-muted-foreground/60 mt-1 px-1">
-                      {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </span>
+                    <div className="flex items-center gap-2 mt-1 px-1">
+                      <span className="text-[10px] text-muted-foreground/60">
+                        {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                      <button
+                        onClick={() => speakMessage(msg.id, msg.content)}
+                        className={`p-1 rounded-full hover:bg-muted/50 transition-colors ${
+                          isSpeaking === msg.id ? 'text-blue-600 animate-pulse' : 'text-muted-foreground/40 hover:text-muted-foreground'
+                        }`}
+                        title={isSpeaking === msg.id ? "Stop reading" : "Read message aloud"}
+                      >
+                        <Volume2 className="h-3 w-3" />
+                      </button>
+                    </div>
                   </div>
                    {msg.role === "user" && (
                     <div className="w-8 h-8 rounded-full bg-muted flex-shrink-0 flex items-center justify-center mt-1 border">
