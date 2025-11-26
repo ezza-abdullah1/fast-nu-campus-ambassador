@@ -33,12 +33,7 @@ function generateUUID() {
   });
 }
 
-const SUGGESTIONS = [
-  "Best teacher for OOP?",
-  "Where is the CS Lab?",
-  "Cafeteria menu today",
-  "Exam schedule",
-];
+
 
 export default function Chat() {
   const [searchParams] = useSearchParams();
@@ -314,13 +309,9 @@ export default function Chat() {
                 <Bot className="h-8 w-8 text-primary" />
               </div>
               <h2 className="text-2xl font-bold mb-2">How can I help you?</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full max-w-2xl mt-8">
-                {SUGGESTIONS.map((s) => (
-                  <button key={s} onClick={() => handleSend(s)} className="p-4 text-sm text-left border rounded-xl hover:bg-muted/50 transition-all bg-card shadow-sm">
-                    {s}
-                  </button>
-                ))}
-              </div>
+              <p className="text-muted-foreground max-w-md">
+                Start a conversation by typing your question below. I'm here to help with campus information, course details, and more.
+              </p>
             </div>
           ) : (
             <div className="space-y-6 max-w-3xl mx-auto pb-4">
