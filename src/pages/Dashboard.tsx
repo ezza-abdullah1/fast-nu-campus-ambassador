@@ -87,7 +87,7 @@ export default function Dashboard() {
     "Best teacher for OOP?",
     "Where is the CS Lab?",
     "Cafeteria menu prices",
-    "Exam schedule",
+    "History of FAST",
   ];
 
   const features = [
