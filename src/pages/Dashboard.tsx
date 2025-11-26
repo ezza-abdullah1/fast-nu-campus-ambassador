@@ -1,115 +1,27 @@
-<<<<<<< Updated upstream
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   BookOpen,
   MapPin,
   Utensils,
-=======
-import { Link, useNavigate } from "react-router-dom";
-import { 
-  BookOpen, 
-  MapPin, 
-  Utensils, 
->>>>>>> Stashed changes
   AlertCircle,
   Search,
   Sparkles,
   ArrowRight,
   Building2,
   Clock,
-<<<<<<< Updated upstream
   Phone,
   Mail,
   Users,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-
-export default function Dashboard() {
-  const navigate = useNavigate();
-  const [searchQuery, setSearchQuery] = useState("");
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/chat?q=${encodeURIComponent(searchQuery)}`);
-    }
-  };
-
-  const suggestionChips = [
-    "Best teacher for OOP?",
-    "Where is the CS Lab?",
-    "Cafeteria menu prices",
-    "Exam schedule",
-  ];
-
-  const features = [
-    {
-      title: "Academic Guidance",
-      desc: "Course scheduling, teacher info, and GPAs.",
-      icon: BookOpen,
-      color: "text-blue-600",
-      bg: "bg-blue-50",
-      link: "/chat?topic=academic",
-    },
-    {
-      title: "Campus Map",
-      desc: "Navigate labs, libraries, and admin offices.",
-      icon: MapPin,
-      color: "text-emerald-600",
-      bg: "bg-emerald-50",
-      link: "/map",
-    },
-    {
-      title: "Dining & Food",
-      desc: "Daily menus, cafe timings, and prices.",
-      icon: Utensils,
-      color: "text-orange-600",
-      bg: "bg-orange-50",
-      link: "/chat?topic=dining",
-    },
-    {
-      title: "Health & Emergency",
-      desc: "Immediate help and medical contacts.",
-      icon: AlertCircle,
-      color: "text-red-600",
-      bg: "bg-red-50",
-      link: "/chat?topic=emergency",
-    },
-  ];
-
-  return (
-    <div className="w-full min-h-screen bg-slate-50/50 px-6 md:px-8 py-6 md:py-8">
-      {/* Hero Search Section - Centered & Clean */}
-      <section className="max-w-3xl mx-auto text-center mb-16 space-y-8">
-        <div className="space-y-4">
-          <Badge
-            variant="secondary"
-            className="bg-[#1e3a5f]/10 text-[#1e3a5f] border-[#1e3a5f]/20 px-4 py-1 mb-4"
-          >
-            <Sparkles className="w-3 h-3 mr-2 fill-current" />
-            AI Powered Assistant
-          </Badge>
-          <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-slate-900">
-            How can we help you <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#1e3a5f] to-[#2d5a8c]">
-              at FAST NU today?
-            </span>
-          </h1>
-          <p className="text-lg text-slate-500 max-w-xl mx-auto">
-            Ask about course details, find a classroom, or check today's
-            cafeteria menu.
-          </p>
-=======
+  GraduationCap,
   MessageSquare,
   LogIn,
   LogOut
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { useUserRole } from "@/hooks/useUserRole";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -156,6 +68,14 @@ export default function Dashboard() {
   const { user } = useUserRole();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (searchQuery.trim()) {
+      navigate(`/chat?q=${encodeURIComponent(searchQuery)}`);
+    }
+  };
 
   const handleLogout = async () => {
     const { error } = await supabase.auth.signOut();
@@ -173,6 +93,48 @@ export default function Dashboard() {
       navigate("/");
     }
   };
+
+  const suggestionChips = [
+    "Best teacher for OOP?",
+    "Where is the CS Lab?",
+    "Cafeteria menu prices",
+    "Exam schedule",
+  ];
+
+  const features = [
+    {
+      title: "Academic Guidance",
+      desc: "Course scheduling, teacher info, and GPAs.",
+      icon: BookOpen,
+      color: "text-blue-600",
+      bg: "bg-blue-50",
+      link: "/chat?topic=academic",
+    },
+    {
+      title: "Campus Map",
+      desc: "Navigate labs, libraries, and admin offices.",
+      icon: MapPin,
+      color: "text-emerald-600",
+      bg: "bg-emerald-50",
+      link: "/map",
+    },
+    {
+      title: "Dining & Food",
+      desc: "Daily menus, cafe timings, and prices.",
+      icon: Utensils,
+      color: "text-orange-600",
+      bg: "bg-orange-50",
+      link: "/chat?topic=dining",
+    },
+    {
+      title: "Health & Emergency",
+      desc: "Immediate help and medical contacts.",
+      icon: AlertCircle,
+      color: "text-red-600",
+      bg: "bg-red-50",
+      link: "/chat?topic=emergency",
+    },
+  ];
 
   return (
     <div className="min-h-screen p-8">
@@ -210,7 +172,29 @@ export default function Dashboard() {
           </div>
           <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl" />
           <div className="absolute bottom-0 left-0 w-64 h-64 bg-white/10 rounded-full blur-3xl" />
->>>>>>> Stashed changes
+        </div>
+      </section>
+
+      {/* Search Section */}
+      <section className="max-w-3xl mx-auto text-center mb-16 space-y-8">
+        <div className="space-y-4">
+          <Badge
+            variant="secondary"
+            className="bg-[#1e3a5f]/10 text-[#1e3a5f] border-[#1e3a5f]/20 px-4 py-1 mb-4"
+          >
+            <Sparkles className="w-3 h-3 mr-2 fill-current" />
+            AI Powered Assistant
+          </Badge>
+          <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900">
+            How can we help you <br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#1e3a5f] to-[#2d5a8c]">
+              at FAST NU today?
+            </span>
+          </h2>
+          <p className="text-lg text-slate-500 max-w-xl mx-auto">
+            Ask about course details, find a classroom, or check today's
+            cafeteria menu.
+          </p>
         </div>
 
         <div className="relative max-w-2xl mx-auto">
