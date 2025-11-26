@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import {
   Send,
   Mic,
+  MicOff,
   ThumbsUp,
   ThumbsDown,
   Menu,
@@ -46,6 +47,8 @@ export default function Chat() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [userId, setUserId] = useState("");
+  const [isListening, setIsListening] = useState(false);
+  const [recognition, setRecognition] = useState<any>(null);
   
   // Tracks the CURRENT conversation ID
   const [sessionId, setSessionId] = useState<string>("");
@@ -138,6 +141,64 @@ export default function Chat() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isLoading]);
+
+  // Initialize Speech Recognition
+  useEffect(() => {
+    if (typeof window !== 'undefined' && ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      const recognitionInstance = new SpeechRecognition();
+      
+      recognitionInstance.continuous = false;
+      recognitionInstance.interimResults = true;
+      recognitionInstance.lang = 'en-US';
+
+      recognitionInstance.onstart = () => {
+        setIsListening(true);
+      };
+
+      recognitionInstance.onresult = (event: any) => {
+        const transcript = Array.from(event.results)
+          .map((result: any) => result[0])
+          .map((result: any) => result.transcript)
+          .join('');
+        
+        setInput(transcript);
+      };
+
+      recognitionInstance.onend = () => {
+        setIsListening(false);
+      };
+
+      recognitionInstance.onerror = (event: any) => {
+        console.error('Speech recognition error:', event.error);
+        setIsListening(false);
+      };
+
+      setRecognition(recognitionInstance);
+    }
+  }, []);
+
+  // Speech Recognition Handlers
+  const startListening = () => {
+    if (recognition && !isListening) {
+      setInput(''); // Clear input before starting
+      recognition.start();
+    }
+  };
+
+  const stopListening = () => {
+    if (recognition && isListening) {
+      recognition.stop();
+    }
+  };
+
+  const toggleListening = () => {
+    if (isListening) {
+      stopListening();
+    } else {
+      startListening();
+    }
+  };
 
   // --- ACTIONS ---
 
@@ -363,6 +424,19 @@ export default function Chat() {
               className="min-h-[44px] max-h-[150px] w-full resize-none border-0 bg-transparent px-2 py-3 focus-visible:ring-0 shadow-none"
               disabled={isLoading}
             />
+            <Button 
+              onClick={toggleListening} 
+              disabled={isLoading} 
+              size="icon" 
+              className={`h-10 w-10 rounded-xl shadow-sm transition-all ${
+                isListening 
+                  ? 'bg-red-500 text-white hover:bg-red-600 animate-pulse' 
+                  : 'bg-primary text-primary-foreground hover:bg-primary/90'
+              }`}
+              title={isListening ? "Stop recording" : "Start voice input"}
+            >
+              {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </Button>
             <Button onClick={() => handleSend()} disabled={!input.trim() || isLoading} size="icon" className="h-10 w-10 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm transition-all">
               {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </Button>
