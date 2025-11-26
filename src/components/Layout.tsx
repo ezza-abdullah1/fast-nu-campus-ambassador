@@ -36,7 +36,7 @@ export default function Layout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { isAuthenticated, signOut, loading } = useAuth();
+  const { isAuthenticated, signOut, loading, user } = useAuth();
 
   // Scroll to top on route change
   useEffect(() => {
@@ -127,13 +127,37 @@ export default function Layout() {
           {/* Right Side Actions */}
           <div className="flex items-center gap-2">
             {isAuthenticated && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="hidden md:flex text-muted-foreground hover:text-foreground"
-              >
-                <Bell className="h-5 w-5" />
-              </Button>
+              <>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="hidden md:flex text-muted-foreground hover:text-foreground"
+                >
+                  <Bell className="h-5 w-5" />
+                </Button>
+                
+                {/* User Profile Indicator */}
+                <div className="hidden md:flex items-center gap-2 px-3 py-1 bg-slate-50 rounded-lg border shadow-sm">
+                  <div className="relative">
+                    <div className="w-7 h-7 bg-[#1e3a5f] rounded-full flex items-center justify-center">
+                      <User className="h-4 w-4 text-white" />
+                    </div>
+                    <div className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 border-2 border-white rounded-full animate-pulse"></div>
+                  </div>
+                  <span className="text-sm font-medium text-slate-700">
+                    {(() => {
+                      if (!user) return 'User';
+                      if (user.user_metadata?.firstName) return user.user_metadata.firstName;
+                      if (user.email) {
+                        const emailPrefix = user.email.split('@')[0];
+                        return emailPrefix.split(/[._-]/)[0].charAt(0).toUpperCase() + 
+                               emailPrefix.split(/[._-]/)[0].slice(1).toLowerCase();
+                      }
+                      return 'User';
+                    })()}
+                  </span>
+                </div>
+              </>
             )}
 
             <Button 

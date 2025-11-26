@@ -23,7 +23,36 @@ import { useAuth } from "@/contexts/AuthContext";
 export default function Dashboard() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+
+  // Extract user's first name from email or user metadata
+  const getUserName = () => {
+    if (!user) return '';
+    
+    // Try to get name from user metadata first
+    if (user.user_metadata?.firstName) {
+      return user.user_metadata.firstName;
+    }
+    
+    // If no metadata, extract from email (everything before @)
+    if (user.email) {
+      const emailPrefix = user.email.split('@')[0];
+      // Capitalize first letter and handle common separators
+      return emailPrefix
+        .split(/[._-]/)
+        .map(part => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+        .join(' ');
+    }
+    
+    return 'Student';
+  };
+
+  const getTimeBasedGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  };
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,16 +137,35 @@ export default function Dashboard() {
             <Sparkles className="w-3 h-3 mr-2 fill-current" />
             AI Powered Assistant
           </Badge>
-          <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-slate-900">
-            How can we help you <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#1e3a5f] to-[#2d5a8c]">
-              at FAST NU today?
-            </span>
-          </h1>
-          <p className="text-lg text-slate-500 max-w-xl mx-auto">
-            Ask about course details, find a classroom, or check today's
-            cafeteria menu.
-          </p>
+          
+          {isAuthenticated ? (
+            <div className="animate-in fade-in duration-700 space-y-6">
+              <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight text-slate-900 leading-tight">
+                <span className="block text-2xl md:text-3xl font-semibold text-slate-600 mb-2">
+                  {getTimeBasedGreeting()},
+                </span>
+                <span className="block mb-3">{getUserName()}!</span>
+                <span className="block text-transparent bg-clip-text bg-gradient-to-r from-[#1e3a5f] via-[#2d5a8c] to-[#3a6ea5] text-3xl md:text-5xl">
+                  Ready to explore FAST NU?
+                </span>
+              </h1>
+              <p className="text-xl text-slate-600 max-w-2xl mx-auto leading-relaxed">
+                What would you like to know today? Ask about courses, find locations, or discover campus resources.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight text-slate-900 leading-tight">
+                <span className="block mb-3">How can we help you</span>
+                <span className="block text-transparent bg-clip-text bg-gradient-to-r from-[#1e3a5f] via-[#2d5a8c] to-[#3a6ea5]">
+                  at FAST NU today?
+                </span>
+              </h1>
+              <p className="text-xl text-slate-600 max-w-2xl mx-auto leading-relaxed">
+                Ask about course details, find a classroom, or check today's cafeteria menu.
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="relative max-w-2xl mx-auto">
